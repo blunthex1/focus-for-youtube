@@ -1,0 +1,90 @@
+{
+  "manifest_version": 3,
+  "name": "Focus for YouTube",
+  "version": "1.8.8",
+  "description": "Just the video, nothing else. Layout, playback, cleanup and audio leveling for YouTube, with AI Filter and Sponsor Skip.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://sponsor.ajay.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "early.js"
+      ],
+      "css": [
+        "styles.css"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": [
+        "page.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "exclude_matches": [
+        "https://www.youtube.com/audiolibrary/*",
+        "https://www.youtube.com/tv*"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "aifilter.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "sponsor.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "audio.js"
+      ]
+    }
+  ],
+  "action": {
+    "default_title": "Focus for YouTube",
+    "default_popup": "options/index.html?popup",
+    "default_icon": {
+      "16": "icons/toolbar16.png",
+      "32": "icons/toolbar32.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
