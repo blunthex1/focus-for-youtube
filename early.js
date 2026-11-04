@@ -842,6 +842,11 @@
   }
   function tick(now) {
     if (!root.hasAttribute(GATE)) return false;
+    if (pageTypeFor(location.href) !== "video") {
+      markPageType();
+      openGate("not-video");
+      return false;
+    }
     if (!wantsGate()) {
       openGate("unwanted");
       return false;
@@ -910,7 +915,7 @@
     keepTheaterCookie();
     darkThemeEarly(settings);
     setSettings(settings);
-    if (startedOnVideo) {
+    if (startedOnVideo && pageTypeFor(location.href) === "video") {
       if (wantsGate()) closeGate();
       else openGate();
       startTrace(performance.now());
