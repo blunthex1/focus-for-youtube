@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.4 - Channel names no longer include views, upload age or badges
+
+- Fixed: a channel could be blocked under a wrong name such as "Fundraiser", "and Animated Subtitles" or "Name 1.6M 7h ago", because the name row's text was read as one run-together string.
+- The name is now read piece by piece and ends at the play-triangle icon, any piece containing a digit (views or age, in any language), a separator, a badge (Fundraiser, Live, Premiere, ...) or a collaboration joiner ("and ...").
+
 ## 1.9.3 — Player-controls log: ad state, raw call stack, merged duplicates
 
 - The player-controls log (Tools tab) now says on each line whether an ad was showing, when an ad last started or ended, and how many ad elements were in the player.

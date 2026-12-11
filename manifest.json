@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Focus for YouTube",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Just the video, nothing else. Layout, playback, cleanup and audio leveling for YouTube, with AI Filter and Sponsor Skip.",
   "minimum_chrome_version": "111",
   "permissions": [

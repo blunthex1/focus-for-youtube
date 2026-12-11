@@ -115,8 +115,8 @@ function cardVideoId(card) {
 // "3 years ago"), never a channel name. Cards without a channel link (channel-page grids, collaborations) have only
 // metadata rows to read a name from, and their first text is the view count: a channel called "1M" was hiding every
 // video with 1 million views. Only the fallbacks below use this: a name from the channel-name element is always trusted.
-const VIEWS_WORD = /^(?:views?|watching|viewers?|aufrufe|vues?|visualizaci\w+|visualiza\w+|weergaven|wyświetlen\w+|просмотр\w*|görüntüleme|visninger|visningar|katselukertaa|megtekintés|tampilan|lượt xem|조회수?|回視聴|次观看|观看)$/iu;
-const NUMBER_PART = /^\d[\d.,\u00a0\u202f]*(?:\s?(?:mio\.?|mln\.?|mil\.?|tys\.?|тыс\.?|млн\.?|lakh|crore|[kmb]|[万億亿천만]))?/iu; // longer suffixes first, so "Mio." is not read as "M" + "io."
+const VIEWS_WORD = /^(?:views?|watching|viewers?|aufrufe|vues?|visualizaci\w+|visualiza\w+|weergaven|wyÅ›wietlen\w+|Ð¿Ñ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€\w*|gÃ¶rÃ¼ntÃ¼leme|visninger|visningar|katselukertaa|megtekintÃ©s|tampilan|lÆ°á»£t xem|ì¡°íšŒìˆ˜?|å›žè¦–è´|æ¬¡è§‚çœ‹|è§‚çœ‹)$/iu;
+const NUMBER_PART = /^\d[\d.,\u00a0\u202f]*(?:\s?(?:mio\.?|mln\.?|mil\.?|tys\.?|Ñ‚Ñ‹Ñ\.?|Ð¼Ð»Ð½\.?|lakh|crore|[kmb]|[ä¸‡å„„äº¿ì²œë§Œ]))?/iu; // longer suffixes first, so "Mio." is not read as "M" + "io."
 export function looksLikeStat(str) {
   const t = String(str || '').replace(/^[\p{S}\p{Z}]+/u, '').trim(); // a leading play icon
   if (!t) return false;
@@ -133,7 +133,7 @@ export function looksLikeStat(str) {
 // Read the row piece by piece (its text nodes, in order) and stop at the first piece that is no longer the first channel's name:
 // "and Radiomojarra shorts", "& B", "and 3 more", a view count, an age. Works whatever classes the pieces have and whatever sits
 // between them (verified badges, icons), so "RADIOMOJARRA" | badge | "and Radiomojarra shorts" | "73K" | "6h ago" gives "RADIOMOJARRA".
-const JOINER_START = /^(?:and|&|y|et|und|e|и)(?:\s|$)|^[,、，]/i;
+const JOINER_START = /^(?:and|&|y|et|und|e|Ð¸)(?:\s|$)|^[,ã€ï¼Œ]/i;
 const BADGE_ROW = /^(?:fundraiser|live|new|premiere|members only|sponsored|ad)$/i;
 function rowName(row, strict = false) {
   const walker = (row.ownerDocument || document).createTreeWalker(row, 4 /* text nodes */, {
@@ -150,7 +150,7 @@ function rowName(row, strict = false) {
   }
   return name || (strict ? '' : text(row));
 }
-// views and age left stuck to the end of a name ("LOS MAS GRANDES MX 263K 2d ago", "Betfleexand ... Втренде30K11h ago")
+// views and age left stuck to the end of a name ("LOS MAS GRANDES MX 263K 2d ago", "Betfleexand ... Ð’Ñ‚Ñ€ÐµÐ½Ð´Ðµ30K11h ago")
 const TRAILING_STATS = /\s*\d[\d.,]*\s?[KMB]?\s*(?:views?\s*)?\d+\s?(?:s|sec|min|m|h|hr|d|w|wk|mo|y|yr)s?\s+ago\s*$/i;
 
 // Badge-only rows (Fundraiser, Live, ...) are not the channel name
@@ -174,10 +174,10 @@ function cardChannel(card) {
     const rows = metadataRows(card);
     if (rows.length >= 2) { const n = rowName(rows[0]); if (!looksLikeStat(n)) name = n; }
   }
-  // End-screen video wall: "Channel • 1.2M views"
+  // End-screen video wall: "Channel â€¢ 1.2M views"
   if (!name) {
     const author = card.querySelector('[class*="videowall-still-info-author"]');
-    if (author) name = text(author).split(' • ')[0];
+    if (author) name = text(author).split(' â€¢ ')[0];
   }
   if (!name && link) {
     const linkText = text(link);
@@ -199,7 +199,7 @@ function cardChannel(card) {
   // YouTube's newer collaboration row has the pieces side by side with no space between them ("Tim Pool Show" + "and 3 more" + "3.2M" + "3d ago"),
   // so the text reads "Tim Pool Showand 3 more3.2M3d ago": cut the "and N more" part and everything after it first
   if (name && !link) name = name.replace(/(?<=\S)(?:and|&)\s*\d+\s+more(?![a-z]).*$/i, '').replace(/\s+(?:and|&)\s+\d+\s+more(?![a-z]).*$/i, '').trim() || name;
-  if (name && !link) name = name.split(/\s+(?:and|&|y|et|und|e|и)\s+|\s*[,、，]\s*/i)[0].trim() || name;
+  if (name && !link) name = name.split(/\s+(?:and|&|y|et|und|e|Ð¸)\s+|\s*[,ã€ï¼Œ]\s*/i)[0].trim() || name;
   if (name) name = name.replace(TRAILING_STATS, '').trim() || name;
   // everything after the play-triangle icon (views, age) is never part of the name
   if (name) name = name.split(/[\u25A0-\u25FF]/u)[0].trim() || name;
@@ -233,13 +233,13 @@ const AGE_UNITS = {
 // "N years ago" in YouTube's interface languages. Only years matter for the "older than 2022" check, so other
 // units are only read in English (anything less than a year old is never "old").
 const YEAR_WORDS = [
-  'years?', 'años?', 'ans?', 'années?', 'jahre[n]?', 'jahr', 'anos?', 'ann[oi]', 'jaar', 'jaren', 'år', 'års',
-  'год[а]?', 'лет', 'рік', 'роки', 'років', 'rok[ua]?', 'lat[a]?', 'roky', 'rokov', 'rokmi', 'yıl', 'vuo(?:si|tta)',
-  'év(?:e|vel)?', 'χρόνια', 'χρόνο', 'năm', 'tahun', 'taon', 'سنة', 'سنوات', 'سنتين', 'साल', 'वर्ष', 'aasta[t]?',
+  'years?', 'aÃ±os?', 'ans?', 'annÃ©es?', 'jahre[n]?', 'jahr', 'anos?', 'ann[oi]', 'jaar', 'jaren', 'Ã¥r', 'Ã¥rs',
+  'Ð³Ð¾Ð´[Ð°]?', 'Ð»ÐµÑ‚', 'Ñ€Ñ–Ðº', 'Ñ€Ð¾ÐºÐ¸', 'Ñ€Ð¾ÐºÑ–Ð²', 'rok[ua]?', 'lat[a]?', 'roky', 'rokov', 'rokmi', 'yÄ±l', 'vuo(?:si|tta)',
+  'Ã©v(?:e|vel)?', 'Ï‡ÏÏŒÎ½Î¹Î±', 'Ï‡ÏÏŒÎ½Î¿', 'nÄƒm', 'tahun', 'taon', 'Ø³Ù†Ø©', 'Ø³Ù†ÙˆØ§Øª', 'Ø³Ù†ØªÙŠÙ†', 'à¤¸à¤¾à¤²', 'à¤µà¤°à¥à¤·', 'aasta[t]?',
   'metai', 'metus', 'gad[iu]?', 'godin[ae]?', 'leto', 'let', 'ani', 'an',
 ].join('|');
 const YEARS_RE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(\\d+)\\s?(?:${YEAR_WORDS})(?![\\p{L}])`, 'iu');
-const YEARS_CJK_RE = /(\d+)\s?(?:年|년|ปี)/u; // 3年前 / 3년 전 / 3 ปีที่แล้ว
+const YEARS_CJK_RE = /(\d+)\s?(?:å¹´|ë…„|à¸›à¸µ)/u; // 3å¹´å‰ / 3ë…„ ì „ / 3 à¸›à¸µà¸—à¸µà¹ˆà¹à¸¥à¹‰à¸§
 
 /**
  * From YouTube's "5 years ago" / "Streamed 3 months ago" text, the NEWEST date the video can have
@@ -359,8 +359,6 @@ export function getPageContext(doc, loc) {
     );
     const name = text(header);
     const channel = { ...chan };
-    // everything after the play-triangle icon (views, age) is never part of the name
-  if (name) name = name.split(/[\u25A0-\u25FF]/u)[0].trim() || name;
   if (name) channel.name = name;
     // Sit inline next to Subscribe / Join in the channel header when possible.
     const actions = browse.querySelector(
