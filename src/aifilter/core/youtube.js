@@ -144,7 +144,7 @@ function rowName(row, strict = false) {
     const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim();
     if (!t) continue;
     // language-independent: once the name is read, any later piece with a digit (views, age, any language), a separator or a badge ends it
-    if (name && (JOINER_START.test(t) || looksLikeStat(t) || /\d/.test(t) || /^[\p{P}\p{S}]+$/u.test(t) || BADGE_ROW.test(t) || n.parentElement?.closest('[class*="badge" i]'))) break;
+    if (name && (JOINER_START.test(t) || looksLikeStat(t) || /\d/.test(t) || /^[\p{P}\p{S}]+$/u.test(t) || /^[\u25A0-\u25FF]/u.test(t) || BADGE_ROW.test(t) || n.parentElement?.closest('[class*="badge" i]'))) break;
     if (!name && looksLikeStat(t)) return strict ? '' : text(row);
     name += (name && /^\s/.test(n.nodeValue) ? ' ' : '') + t;
   }
@@ -201,6 +201,8 @@ function cardChannel(card) {
   if (name && !link) name = name.replace(/(?<=\S)(?:and|&)\s*\d+\s+more(?![a-z]).*$/i, '').replace(/\s+(?:and|&)\s+\d+\s+more(?![a-z]).*$/i, '').trim() || name;
   if (name && !link) name = name.split(/\s+(?:and|&|y|et|und|e|и)\s+|\s*[,、，]\s*/i)[0].trim() || name;
   if (name) name = name.replace(TRAILING_STATS, '').trim() || name;
+  // everything after the play-triangle icon (views, age) is never part of the name
+  if (name) name = name.split(/[\u25A0-\u25FF]/u)[0].trim() || name;
   if (name) channel.name = name;
   return Object.keys(channel).length ? channel : null;
 }
@@ -357,7 +359,9 @@ export function getPageContext(doc, loc) {
     );
     const name = text(header);
     const channel = { ...chan };
-    if (name) channel.name = name;
+    // everything after the play-triangle icon (views, age) is never part of the name
+  if (name) name = name.split(/[\u25A0-\u25FF]/u)[0].trim() || name;
+  if (name) channel.name = name;
     // Sit inline next to Subscribe / Join in the channel header when possible.
     const actions = browse.querySelector(
       'yt-page-header-renderer yt-flexible-actions-view-model, #page-header yt-flexible-actions-view-model',
