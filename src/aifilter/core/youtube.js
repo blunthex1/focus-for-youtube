@@ -166,7 +166,8 @@ function cardChannel(card) {
   const link = nameEl?.querySelector(CHANNEL_LINK_SELECTOR) || card.querySelector(CHANNEL_LINK_SELECTOR);
   if (link) Object.assign(channel, parseChannelHref(link.getAttribute('href')));
 
-  let name = nameEl ? text(nameEl.querySelector('#text') || nameEl) : '';
+  // read it piece by piece: a collab row reads "Atlas Arcadeand Animated Subtitles4.7M5mo ago" as one string
+  let name = nameEl ? rowName(nameEl.querySelector('#text') || nameEl) : '';
 
   // New lockups: when there are 2+ metadata rows, the first row is the channel name.
   if (!name) {
