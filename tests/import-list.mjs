@@ -1,0 +1,15 @@
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import { writeFileSync } from 'node:fs';
+const out = await build({ stdin: { contents: "export { parseChannelList } from '/home/claude/newext/src/aifilter/core/options/options.js'; export { applyOp } from '/home/claude/newext/src/aifilter/core/storage.js'; export { sanitizeSettings } from '/home/claude/newext/src/aifilter/core/rules.js';", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'esm', write: false, platform: 'node' });
+writeFileSync('/tmp/il.mjs', out.outputFiles[0].text);
+const { parseChannelList, applyOp, sanitizeSettings } = await import('/tmp/il.mjs');
+const txt = '# AI list\n@One\nhttps://www.youtube.com/@Two  # note\nhttps://www.youtube.com/channel/UCabcdefghijklmnopqrstuv\n- Plain Name\n\n// c\n@One\n"@Quoted",\nhttps://example.com/x';
+const r = parseChannelList(txt);
+console.log('parsed', r.channels.length, 'skipped', r.skipped, JSON.stringify(r.channels.map((c) => c.handle || c.id || c.name)));
+const json = parseChannelList('["@a","@b",{"key":"@c"}]'); console.log('json', json.channels.length);
+let s = sanitizeSettings({ allowedChannels: [{ key: '@one', name: 'One' }], blockedChannels: [{ key: '@two', name: 'Two' }] });
+s = applyOp(s, { op: 'addMany', list: 'aiChannels', channels: r.channels });
+console.log('imported keys', JSON.stringify(s.aiChannels.map((e) => e.key)), '| allowed untouched', s.allowedChannels.length, '| blocked untouched', s.blockedChannels.length);
+const big = Array.from({ length: 20000 }, (_, i) => '@chan' + i).join('\n'); const t0 = Date.now();
+const bs = applyOp(sanitizeSettings({}), { op: 'addMany', list: 'aiChannels', channels: parseChannelList(big).channels });
+console.log('20000 channels imported', bs.aiChannels.length, 'in', Date.now() - t0, 'ms');

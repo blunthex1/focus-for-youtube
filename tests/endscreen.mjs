@@ -1,0 +1,18 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+const out = await build({ stdin: { contents: "import { createFilter } from '/home/claude/newext/src/aifilter/core/engine.js'; import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js'; window.start = (init) => { const st = memoryStorage(init); window.st = st; window.f = createFilter({ storage: st }); window.f.init(); };", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, write: false, format: 'iife' }).catch(e => { console.log('BUILD', e.message.slice(0,300)); process.exit(2); });
+const css = fs.readFileSync('/home/claude/newext/src/aifilter/core/filter.css', 'utf8');
+const still = (id, name, t) => `<a id="${id}" class="ytp-modern-videowall-still ytp-suggestion-set" href="/watch?v=${id}" style="display:block;position:absolute;width:200px;height:110px"><div class="ytp-modern-videowall-still-info"><span class="ytp-modern-videowall-still-info-title">${t}</span><span class="ytp-modern-videowall-still-info-author">${name} • 120K views</span></div></a>`;
+let fails = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
+const b = await chromium.launch({ channel: 'chromium' });
+const pg = await b.newPage();
+await pg.setContent(`<html><head><style>${css}</style></head><body><div id="movie_player"><div class="ytp-endscreen-content" id="ec"></div></div></body></html>`);
+await pg.addScriptTag({ content: out.outputFiles[0].text });
+await pg.evaluate(() => window.start({ enabled: true, blockedChannels: [{ key: '@wemmbumc', name: 'Wemmbu' }] }));
+await pg.waitForTimeout(500);
+await pg.evaluate((h) => { document.getElementById('ec').innerHTML = h; }, still('a', 'Fine', 'Cooking') + still('b', 'Wemmbu', 'Blocked one') + still('c', 'Other', 'More'));
+await pg.waitForTimeout(1200);
+ok('blocked card hidden', !(await pg.isVisible('#b')));
+ok('other cards shown', (await pg.isVisible('#a')) && (await pg.isVisible('#c')));
+await b.close(); process.exit(fails ? 1 : 0);

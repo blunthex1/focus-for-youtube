@@ -1,0 +1,15 @@
+import { addCounts, cleanData, LEARN_MAX, NAMES_MAX } from '../src/aifilter/core/learn.js';
+let f = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n, x); if (!c) f++; };
+ok('caps', LEARN_MAX === 100000 && NAMES_MAX === 5000);
+const p = {}, names = {};
+for (let i = 0; i < 106000; i++) p['w' + i] = [i < 50 ? 6 : 0, 1];
+for (let i = 0; i < 5200; i++) names['n' + i] = [1, 1];
+let t = performance.now();
+const d = addCounts({}, p, names, 10, 10);
+const ms = performance.now() - t;
+ok('phrases pruned to cap', Object.keys(d.p).length === LEARN_MAX);
+ok('AI-side phrases kept', d.p.w0 && d.p.w49);
+ok('names pruned to cap', Object.keys(d.names).length === NAMES_MAX);
+t = performance.now(); const c = cleanData(d); const cm = performance.now() - t;
+ok('clean at cap is fast', cm < 1500 && Object.keys(c.p).length === LEARN_MAX, `${cm.toFixed(0)} ms (add ${ms.toFixed(0)} ms)`);
+console.log(f ? f + ' FAILED' : 'ALL PASS'); process.exit(f ? 1 : 0);

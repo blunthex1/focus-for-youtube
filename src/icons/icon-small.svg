@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- small sizes (16/32 px): thicker ring and a bigger triangle so it stays readable -->
+  <rect width="128" height="128" rx="24" fill="#0f141a"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="#03a9f4" stroke-width="16"/>
+  <path d="M56 46 L80 64 L56 82 Z" fill="#03a9f4" stroke="#03a9f4" stroke-width="4" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'"
+    />
+    <title>Sponsor Skip</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Sponsor Skip</h1>
+        <span id="saved" class="saved" aria-live="polite"></span>
+      </header>
+
+      <section>
+        <label class="switch-row">
+          <span>
+            <strong>Sponsor Skip enabled</strong>
+            <small>Skips sponsor reads and other segments marked by SponsorBlock users.</small>
+          </span>
+          <input type="checkbox" id="enabled" class="switch" />
+        </label>
+      </section>
+
+      <section>
+        <h2>What to do with each part</h2>
+        <div id="categories"></div>
+      </section>
+
+      <section>
+        <label class="check">
+          <input type="checkbox" id="showMarkers" />
+          <span>Show segments as coloured marks on the progress bar</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="showNotice" />
+          <span>Show a “Skipped · Undo” message after an automatic skip</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="seekBack" />
+          <span>When I seek back into a part that was skipped, let it play (don’t skip it again)</span>
+        </label>
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <p class="hint">
+          To look up a video, only the <b>first 4 characters of a scrambled (SHA-256) version of its ID</b> are sent. The
+          server answers with the segments of every video that starts the same way (usually thousands), and the right
+          one is picked out here, so the server can't tell which video you're watching. No account, user ID, cookies or
+          page address are sent, and nothing is ever submitted or voted on.
+        </p>
+        <label class="field">
+          <span>Segment server</span>
+          <input type="url" id="server" spellcheck="false" />
+          <small>Default: https://sponsor.ajay.app (SponsorBlock). You can use a SponsorBlock mirror instead.</small>
+        </label>
+        <p id="serverError" class="error"></p>
+      </section>
+
+      <section class="credit">
+        <p>
+          Segment data from <b>SponsorBlock</b> (sponsor.ajay.app), shared under
+          <b>CC BY-NC-SA 4.0</b>. Thanks to everyone who marks segments.
+        </p>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

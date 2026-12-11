@@ -1,0 +1,80 @@
+/* Sponsor Skip (ImprovedTube personal build) */
+.sps-markers {
+  /* its own layer over the progress bar: position/size set from the bar by content.js */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* the very top of the stack: YouTube's own progress-bar layers can have very high z-index values (a mock with a
+     z-index 999 dark layer inside the bar reproduced the near-black self-promotion mark exactly) */
+  z-index: 2147483646 !important; /* above every other layer in the bar, but just under the play head below */
+  isolation: isolate;
+}
+.sps-markers,
+.sps-marker {
+  /* nothing from YouTube's styling may dim or blend the marks */
+  opacity: 1 !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  transform: none !important;
+}
+.sps-markers-svg {
+  /* the marks are SVG shapes, which automatic dark mode for websites leaves in their real colours */
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sps-skip-button,
+.sps-notice {
+  position: absolute;
+  bottom: 72px;
+  z-index: 70;
+  font: 500 14px/1 Roboto, Arial, sans-serif;
+  color: #fff;
+}
+.sps-skip-button {
+  right: 16px;
+  padding: 10px 16px;
+  border: none;
+  border-left: 4px solid var(--sps-color, #fff);
+  border-radius: 6px;
+  background: rgba(15, 15, 15, 0.85);
+  cursor: pointer;
+}
+.sps-poi-button {
+  transition: opacity 0.25s;
+}
+/* The Highlight button follows the player controls: when YouTube hides them (the player gets .ytp-autohide), it fades out too */
+.ytp-autohide .sps-poi-button {
+  opacity: 0;
+  pointer-events: none;
+}
+.sps-skip-button:hover {
+  background: rgba(40, 40, 40, 0.95);
+}
+.sps-notice {
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 6px;
+  background: rgba(15, 15, 15, 0.85);
+}
+.sps-notice-undo {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.sps-notice-undo:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* the play head (the round dot on the progress bar) is drawn on top of the marks */
+.ytp-progress-bar .ytp-scrubber-container { z-index: 2147483647 !important; }

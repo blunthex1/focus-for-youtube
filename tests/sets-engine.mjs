@@ -1,0 +1,37 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+const out = await build({ stdin: { contents: "import { createFilter } from '/home/claude/newext/src/aifilter/core/engine.js'; import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js'; window.start = (init) => { const st = memoryStorage(init); window.st = st; window.f = createFilter({ storage: st }); window.f.init(); };", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'iife', write: false });
+const css = fs.readFileSync('/home/claude/newext/src/aifilter/core/filter.css', 'utf8');
+const card = (id, h, n) => `<ytd-rich-item-renderer id="${id}" style="display:block;width:300px;height:120px"><a href="/watch?v=${id}">video ${id}</a><div><a href="/@${h}"><yt-avatar-shape style="display:block;width:36px;height:36px"></yt-avatar-shape></a></div><ytd-channel-name><a href="/@${h}">${n}</a></ytd-channel-name></ytd-rich-item-renderer>`;
+let fails = 0;
+const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n, x); if (!c) fails++; };
+const b = await chromium.launch({ channel: 'chromium' });
+for (const mode of ['hide', 'blur']) {
+  const pg = await b.newPage();
+  await pg.setContent(`<html><head><style>${css}</style></head><body>${card('aaa', 'bad', 'Bad Channel')}${card('bbb', 'good', 'Good Channel')}${card('ccc', 'fine', 'Fine')}</body></html>`);
+  await pg.addScriptTag({ content: out.outputFiles[0].text });
+  await pg.evaluate((mode) => window.start({ enabled: true, mode }), mode);
+  await pg.waitForTimeout(400);
+  const vis = (id) => pg.evaluate((id) => { const e = document.getElementById(id); return !e.hasAttribute('data-aif') && getComputedStyle(e).display !== 'none'; }, id);
+  ok(mode + ': nothing hidden before import', await vis('aaa') && await vis('bbb'));
+  await pg.evaluate(() => window.st.setsOp({ op: 'importSet', source: { id: 'u1', label: 'Shared list' }, channels: [{ handle: '@bad', name: 'Bad Channel' }], mode: 'replace' }));
+  await pg.waitForTimeout(500);
+  ok(mode + ': channel in an imported list is filtered', !(await vis('aaa')) && await vis('bbb'));
+  if (mode === 'blur') ok('blur label names the list', (await pg.textContent('#aaa .aif-overlay-reason')).includes('Shared list'), await pg.textContent('#aaa .aif-overlay-reason'));
+  await pg.evaluate(() => window.st.update({ op: 'add', list: 'allowedChannels', channel: { handle: '@bad', name: 'Bad Channel' } }));
+  await pg.waitForTimeout(400);
+  ok(mode + ': Allowed beats an imported list', await vis('aaa'));
+  await pg.evaluate(() => window.st.update({ op: 'remove', list: 'allowedChannels', channel: { handle: '@bad', name: 'Bad Channel' } }));
+  await pg.waitForTimeout(300);
+  await pg.evaluate(() => window.f.actions.unblockChannel({ handle: '@bad', name: 'Bad Channel' }));
+  await pg.waitForTimeout(500);
+  ok(mode + ': unblock shows it again', await vis('aaa'));
+  await pg.evaluate(() => window.st.setsOp({ op: 'importSet', source: { id: 'u1', label: 'Shared list' }, channels: [{ handle: '@bad', name: 'Bad Channel' }], mode: 'replace' }));
+  await pg.waitForTimeout(500);
+  ok(mode + ': a later Replace import does not bring it back', await vis('aaa'));
+  await pg.close();
+}
+await b.close();
+console.log(fails ? fails + ' FAILED' : 'ALL PASS');
+process.exit(fails ? 1 : 0);

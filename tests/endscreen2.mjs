@@ -1,0 +1,18 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+const out = await build({ stdin: { contents: "import { createFilter } from '/home/claude/newext/src/aifilter/core/engine.js'; import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js'; window.start = (init) => { const st = memoryStorage(init); window.st = st; window.f = createFilter({ storage: st }); window.f.init(); };", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'iife', write: false });
+const css = fs.readFileSync('/home/claude/newext/src/aifilter/core/filter.css', 'utf8');
+const lk = (id, name, t) => `<yt-lockup-view-model id="${id}" style="display:block;width:300px;height:80px"><a href="/watch?v=${id}"><span class="yt-lockup-metadata-view-model__title">${t}</span></a><div class="yt-content-metadata-view-model__metadata-row"><span>${name}</span></div><div class="yt-content-metadata-view-model__metadata-row"><span>9.9M views</span></div></yt-lockup-view-model>`;
+let fails = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
+const b = await chromium.launch({ channel: 'chromium' });
+const pg = await b.newPage();
+await pg.setContent(`<html><head><style>${css}</style></head><body><div id="movie_player" class="html5-video-player"><div id="grid"></div></div></body></html>`);
+await pg.addScriptTag({ content: out.outputFiles[0].text });
+await pg.evaluate(() => window.start({ enabled: true, blockedChannels: [{ key: '@wemmbumc', name: 'Wemmbu' }] }));
+await pg.waitForTimeout(500);
+await pg.evaluate((h) => { document.getElementById('grid').innerHTML = h; }, lk('a', 'Fine', 'Cooking') + lk('b', 'Wemmbu', 'Blocked') + lk('c', 'Other', 'More'));
+await pg.waitForTimeout(1200);
+ok('blocked card in player hidden', !(await pg.isVisible('#b')));
+ok('others shown', (await pg.isVisible('#a')) && (await pg.isVisible('#c')));
+await b.close(); process.exit(fails ? 1 : 0);

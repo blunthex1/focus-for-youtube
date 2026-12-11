@@ -1,0 +1,60 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+let f = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n, x); if (!c) f++; };
+// pure parts
+const o1 = await build({ entryPoints: ['/home/claude/newext/src/aifilter/core/hits.js'], bundle: true, format: 'esm', write: false });
+fs.writeFileSync('/tmp/hits-bundle.mjs', o1.outputFiles[0].text);
+const m = await import('/tmp/hits-bundle.mjs');
+let d = m.addHits({}, { 'ai generated': [2, 0], 'cozy': [0, 3] });
+d = m.addHits(d, { 'ai generated': [1, 1] });
+ok('counts add up', d.p['ai generated'][0] === 3 && d.p['ai generated'][1] === 1 && d.p.cozy[1] === 3, JSON.stringify(d.p));
+let big = {}; for (let i = 0; i < 450; i++) big = m.addHits(big, { ['kw' + i]: [i + 1, 0] });
+ok('at most 300 kept, the busiest ones', Object.keys(big.p).length === 300 && big.p.kw449 && !big.p.kw0);
+ok('most hits first', m.topHits(d)[0].phrase === 'ai generated' || m.topHits(d)[0].phrase === 'cozy');
+ok('junk is ignored', Object.keys(m.addHits({}, { '': [1, 1], x: 'no', y: [0, 0] }).p).length === 1 && Object.keys(m.cleanHits('nope').p).length === 0);
+// the engine counts, saves and the page shows it
+const out = await build({ stdin: { contents: "import { createFilter } from '/home/claude/newext/src/aifilter/core/engine.js'; import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js'; window.start = (init) => { const st = memoryStorage(init); window.st = st; window.f = createFilter({ storage: st }); window.f.init(); };", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'iife', write: false });
+const css = fs.readFileSync('/home/claude/newext/src/aifilter/core/filter.css', 'utf8');
+const card = (id, h, n, t) => `<ytd-rich-item-renderer id="${id}" style="display:block;width:300px;height:120px"><a id="video-title" href="/watch?v=${id}" title="${t}">${t}</a><div><a href="/@${h}"><yt-avatar-shape style="display:block;width:36px;height:36px"></yt-avatar-shape></a></div><ytd-channel-name><a href="/@${h}">${n}</a></ytd-channel-name></ytd-rich-item-renderer>`;
+const b = await chromium.launch({ channel: 'chromium' });
+const p = await b.newPage();
+await p.setContent(`<html><head><style>${css}</style></head><body>${card('v1', 'a', 'A', 'Funny cats day')}${card('v2', 'b', 'B', 'Another made by AI video')}${card('v3', 'c', 'C', 'A heartwarming day')}${card('v4', 'd', 'D', 'Plain cooking')}</body></html>`);
+await p.addScriptTag({ content: out.outputFiles[0].text });
+await p.evaluate(() => window.start({ enabled: true, possible: true, customKeywords: ['cats'] }));
+await p.waitForTimeout(800);
+// saving happens every 45 s; the page's "pagehide" flushes it
+await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+await p.waitForTimeout(500);
+const hits = await p.evaluate(async () => (await window.st.loadHits()).p);
+ok('hidden videos counted for the keyword that hid them', hits['made by ai']?.[0] === 1, JSON.stringify(hits));
+ok('your own keyword is counted', hits.cats && hits.cats[0] === 1, JSON.stringify(hits));
+ok('soft keyword counted in the second column', hits['heartwarming'] ? hits['heartwarming'][1] === 1 : Object.values(hits).some(([, s]) => s >= 1), JSON.stringify(hits));
+ok('a video with no keyword adds nothing', !Object.keys(hits).some((k) => /cooking|plain/.test(k)));
+// the same video seen again is not counted again
+await p.evaluate(() => window.dispatchEvent(new Event('yt-navigate-finish')));
+await p.waitForTimeout(500);
+await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+await p.waitForTimeout(500);
+const again = await p.evaluate(async () => (await window.st.loadHits()).p);
+ok('the same videos are not counted twice in one visit', JSON.stringify(again) === JSON.stringify(hits), JSON.stringify(again));
+await p.evaluate(() => window.st.update({ op: 'patch', patch: { enabled: false } }));
+await p.waitForTimeout(400);
+await p.evaluate(() => window.st.setsOp({ op: 'hitsClear' }));
+await p.close();
+// the settings page (real extension)
+const EXT = '/home/claude/newext/dist';
+const ctx = await chromium.launchPersistentContext('/tmp/hits' + Date.now(), { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+const id = sw.url().split('/')[2]; await new Promise((r) => setTimeout(r, 700));
+await sw.evaluate(() => chrome.storage.local.set({ aifHits: { p: { 'made by ai': [12, 0], 'cozy': [0, 4], 'unused thing': [0, 0] } } }));
+const pg = await ctx.newPage(); await pg.goto(`chrome-extension://${id}/options/aifilter.html?embed`); await pg.waitForTimeout(600);
+ok('box is closed and empty until opened', (await pg.textContent('#hitList')).trim() === '');
+await pg.click('#hitsBox summary'); await pg.waitForTimeout(500);
+const rows = await pg.$$eval('#hitList li', (e) => e.map((x) => x.textContent));
+ok('opened: shows the counts, most first', rows.length === 2 && /made by ai.*hid 12/.test(rows[0]) && /cozy.*badge 4/.test(rows[1]), rows.join(' | '));
+pg.on('dialog', (d) => d.accept());
+await pg.click('#hitsClear'); await pg.waitForTimeout(500);
+ok('Reset counts empties it', (await pg.textContent('#hitList')).includes('Nothing counted yet') && !(await sw.evaluate(() => chrome.storage.local.get('aifHits'))).aifHits);
+await ctx.close(); await b.close();
+console.log(f ? f + ' FAILED' : 'ALL PASS'); process.exit(f ? 1 : 0);

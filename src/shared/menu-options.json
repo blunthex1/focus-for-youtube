@@ -1,0 +1,684 @@
+{
+ "remove_home_page_shorts": {
+  "component": "switch",
+  "label": "Hide Shorts on the home page",
+  "options": null
+ },
+ "remove_subscriptions_shorts": {
+  "component": "switch",
+  "label": "at 'Subscriptions'",
+  "options": null
+ },
+ "remove_subscriptions_live_streams": {
+  "component": "switch",
+  "label": "Hide live streams at 'Subscriptions'",
+  "options": null
+ },
+ "remove_trending_shorts": {
+  "component": "switch",
+  "label": "at 'Trending'",
+  "options": null
+ },
+ "hide_ai_summary": {
+  "component": "switch",
+  "label": "Hide AI Summaries",
+  "options": null
+ },
+ "squared_thumbnails": {
+  "component": "switch",
+  "label": "Squared thumbnails",
+  "options": null
+ },
+ "change_thumbnails_per_row": {
+  "component": "select",
+  "label": "Thumbnails per Row",
+  "options": [
+   {
+    "value": "default",
+    "text": "Default"
+   },
+   {
+    "value": "4",
+    "text": "4"
+   },
+   {
+    "value": "3",
+    "text": "3"
+   },
+   {
+    "value": "5",
+    "text": "5"
+   },
+   {
+    "value": "6",
+    "text": "6"
+   },
+   {
+    "value": "7",
+    "text": "7"
+   },
+   {
+    "value": "8",
+    "text": "8"
+   },
+   {
+    "value": "9",
+    "text": "9"
+   },
+   {
+    "value": "10",
+    "text": "10"
+   },
+   {
+    "value": "11",
+    "text": "11 (experimental)"
+   },
+   {
+    "value": "12",
+    "text": "12 (experimental)"
+   },
+   {
+    "value": "2",
+    "text": "2"
+   },
+   {
+    "value": "1",
+    "text": "1"
+   }
+  ]
+ },
+ "up_next_autoplay": {
+  "component": "switch",
+  "label": "Up next autoplay",
+  "options": null
+ },
+ "ambient_lighting": {
+  "component": "switch",
+  "label": "Ambient lighting",
+  "options": null
+ },
+ "player_loudness_normalization": {
+  "component": "switch",
+  "label": "Loudness normalization",
+  "options": null
+ },
+ "player_subtitles": {
+  "component": "select",
+  "label": "Subtitles",
+  "options": [
+   {
+    "value": "auto",
+    "text": "Auto"
+   },
+   {
+    "value": "enabled",
+    "text": "Enabled"
+   },
+   {
+    "value": "disabled",
+    "text": "Disabled"
+   }
+  ]
+ },
+ "disable_auto_dubbing": {
+  "component": "switch",
+  "label": "Disable auto-dubbing",
+  "options": null
+ },
+ "player_quality": {
+  "component": "select",
+  "label": "Quality",
+  "options": [
+   {
+    "value": "disabled",
+    "text": "Disabled"
+   },
+   {
+    "value": "auto",
+    "text": "Auto"
+   },
+   {
+    "value": "tiny",
+    "text": "144p"
+   },
+   {
+    "value": "small",
+    "text": "240p"
+   },
+   {
+    "value": "medium",
+    "text": "360p"
+   },
+   {
+    "value": "large",
+    "text": "480p"
+   },
+   {
+    "value": "hd720",
+    "text": "720p"
+   },
+   {
+    "value": "hd1080",
+    "text": "1080p"
+   },
+   {
+    "value": "hd1440",
+    "text": "1440p"
+   },
+   {
+    "value": "hd2160",
+    "text": "2160p (4K UHD)"
+   },
+   {
+    "value": "hd2880",
+    "text": "2880p"
+   },
+   {
+    "value": "highres",
+    "text": "4320p"
+   }
+  ]
+ },
+ "player_quality_without_focus": {
+  "component": "select",
+  "label": "Quality without focus",
+  "options": null
+ },
+ "full_screen_quality": {
+  "component": "select",
+  "label": "Fullscreen quality",
+  "options": null
+ },
+ "player_quality_playlist": {
+  "component": "select",
+  "label": "Playlist quality",
+  "options": null
+ },
+ "header_position": {
+  "component": "select",
+  "label": "Position",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "hover_on_video_page",
+    "text": "Hover on video page"
+   },
+   {
+    "value": "hidden_on_video_page",
+    "text": "Hidden on video page"
+   },
+   {
+    "value": "static",
+    "text": "Static"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   },
+   {
+    "value": "hover",
+    "text": "Hover"
+   }
+  ]
+ },
+ "hide_voice_search_button": {
+  "component": "switch",
+  "label": "Hide voice search button",
+  "options": null
+ },
+ "forced_theater_mode": {
+  "component": "switch",
+  "label": "Force Theater Mode",
+  "options": null
+ },
+ "player_size": {
+  "component": "select",
+  "label": "Player size",
+  "options": [
+   {
+    "value": "do_not_change",
+    "text": "Don't change"
+   },
+   {
+    "value": "full_window",
+    "text": "Full height"
+   },
+   {
+    "value": "max_width",
+    "text": "Max. width within the page"
+   },
+   {
+    "value": "fit_to_window",
+    "text": "Old alternative ('Fit to window')"
+   },
+   {
+    "value": "240p",
+    "text": "240p"
+   },
+   {
+    "value": "360p",
+    "text": "360p"
+   },
+   {
+    "value": "480p",
+    "text": "480p"
+   },
+   {
+    "value": "576p",
+    "text": "576p"
+   },
+   {
+    "value": "720p",
+    "text": "720p"
+   },
+   {
+    "value": "1080p",
+    "text": "1080p"
+   },
+   {
+    "value": "1440p",
+    "text": "1440p"
+   },
+   {
+    "value": "2160p",
+    "text": "2160p"
+   },
+   {
+    "value": "custom",
+    "text": "Custom"
+   }
+  ]
+ },
+ "player_hide_annotations": {
+  "component": "switch",
+  "label": "Hide annotations",
+  "options": null
+ },
+ "player_hide_cards": {
+  "component": "switch",
+  "label": "Hide cards",
+  "options": null
+ },
+ "hide_includes_paid_promotion": {
+  "component": "switch",
+  "label": "Hide \"Includes Paid Promotion\"",
+  "options": null
+ },
+ "player_color": {
+  "component": "select",
+  "label": "Progress bar color",
+  "options": [
+   {
+    "value": "default",
+    "text": "Default"
+   },
+   {
+    "value": "red",
+    "text": "Red"
+   },
+   {
+    "value": "pink",
+    "text": "Pink"
+   },
+   {
+    "value": "purple",
+    "text": "Purple"
+   },
+   {
+    "value": "deep_purple",
+    "text": "Deep Purple"
+   },
+   {
+    "value": "indigo",
+    "text": "Indigo"
+   },
+   {
+    "value": "blue",
+    "text": "Blue"
+   },
+   {
+    "value": "light_blue",
+    "text": "Light blue"
+   },
+   {
+    "value": "cyan",
+    "text": "Cyan"
+   },
+   {
+    "value": "teal",
+    "text": "Teal"
+   },
+   {
+    "value": "green",
+    "text": "Green"
+   },
+   {
+    "value": "light_green",
+    "text": "Light green"
+   },
+   {
+    "value": "lime",
+    "text": "Lime"
+   },
+   {
+    "value": "yellow",
+    "text": "Yellow"
+   },
+   {
+    "value": "amber",
+    "text": "Amber"
+   },
+   {
+    "value": "orange",
+    "text": "Orange"
+   },
+   {
+    "value": "deep_orange",
+    "text": "Deep Orange"
+   },
+   {
+    "value": "brown",
+    "text": "Brown"
+   },
+   {
+    "value": "blue_gray",
+    "text": "Blue gray"
+   },
+   {
+    "value": "white",
+    "text": "White"
+   }
+  ]
+ },
+ "player_transparent_background": {
+  "component": "switch",
+  "label": "Transparent background",
+  "options": null
+ },
+ "day_of_week": {
+  "component": "switch",
+  "label": "Display day of the week",
+  "options": null
+ },
+ "purchase": {
+  "component": "select",
+  "label": "Purchase",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "remove_label",
+    "text": "Remove name"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "join": {
+  "component": "select",
+  "label": "Join",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "remove_label",
+    "text": "Remove name"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "subscribe": {
+  "component": "select",
+  "label": "Subscribe",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "remove_label",
+    "text": "Remove name"
+   },
+   {
+    "value": "grey",
+    "text": "Grey"
+   },
+   {
+    "value": "transparent",
+    "text": "Transparent"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_share_button": {
+  "component": "select",
+  "label": "Share",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_ask_button": {
+  "component": "select",
+  "label": "Ask",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_download_button": {
+  "component": "select",
+  "label": "Download",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_thanks_button": {
+  "component": "select",
+  "label": "Thanks",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_clip_button": {
+  "component": "select",
+  "label": "Clip",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_save_button": {
+  "component": "select",
+  "label": "Save",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_report_button": {
+  "component": "select",
+  "label": "Report",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "icons_only",
+    "text": "Icon only"
+   },
+   {
+    "value": "hidden",
+    "text": "Hidden"
+   }
+  ]
+ },
+ "hide_more_button": {
+  "component": "switch",
+  "label": "Hide '...'",
+  "options": null
+ },
+ "popup_ad": {
+  "component": "switch",
+  "label": "Pop-up ad: Hide",
+  "options": null
+ },
+ "side_panels": {
+  "component": "select",
+  "label": "Side panels (Watch later, In this video, ...)",
+  "options": [
+   {
+    "value": "normal",
+    "text": "Normal"
+   },
+   {
+    "value": "collapsed",
+    "text": "Collapsed"
+   }
+  ]
+ },
+ "channel_default_tab": {
+  "component": "select",
+  "label": "Default channel tab",
+  "options": [
+   {
+    "value": "/",
+    "text": "Home"
+   },
+   {
+    "value": "/about",
+    "text": "About"
+   },
+   {
+    "value": "/videos",
+    "text": "Videos"
+   },
+   {
+    "value": "/shorts",
+    "text": "shorts"
+   },
+   {
+    "value": "/playlists",
+    "text": "Playlists"
+   },
+   {
+    "value": "/community",
+    "text": "community"
+   },
+   {
+    "value": "/channels",
+    "text": "Channels"
+   },
+   {
+    "value": "/posts",
+    "text": "posts"
+   },
+   {
+    "value": "/streams",
+    "text": "streams"
+   },
+   {
+    "value": "/releases",
+    "text": "releases"
+   }
+  ]
+ },
+ "channel_trailer_autoplay": {
+  "component": "switch",
+  "label": "Trailer autoplay",
+  "options": null
+ },
+ "playlist_reverse": {
+  "component": "switch",
+  "label": "Reverse",
+  "options": null
+ },
+ "theme_primary_color": {
+  "component": "color-picker",
+  "label": "Primary color",
+  "options": null
+ },
+ "theme_secondary_color": {
+  "component": "color-picker",
+  "label": "Secondary color",
+  "options": null
+ }
+}

@@ -1,0 +1,11 @@
+/* While a video page is still arranging itself (Force Theater Mode / Fit to window), keep its content hidden so
+   the in-between layouts never show. early.js removes the attribute; never longer than 6 s on a first load, 2.5 s after. */
+html[it-layout-settling] ytd-watch-flexy {
+  visibility: hidden !important;
+}
+/* On a first load YouTube first draws the player OUTSIDE ytd-watch-flexy, in its default (shorter, below-the-header-space)
+   size, and moves it into the watch page later (seen in the size log: 1920x748 at top 56 for ~1.5 s, then full height).
+   The cover has to hide that early player and the page area around it too, or the small player shows. */
+html[it-layout-settling][data-page-type='video'] :is(ytd-page-manager, ytd-player, #movie_player) {
+  visibility: hidden !important;
+}

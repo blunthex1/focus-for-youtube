@@ -1,0 +1,28 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+const out = await build({ stdin: { contents: "import { createFilter } from '/home/claude/newext/src/aifilter/core/engine.js'; import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js'; window.start = (init) => { const st = memoryStorage(init); window.st = st; window.f = createFilter({ storage: st }); window.f.init(); };", resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'iife', write: false });
+const css = fs.readFileSync('/home/claude/newext/src/aifilter/core/filter.css', 'utf8');
+const card = (id, h, n, t) => `<ytd-rich-item-renderer id="${id}" style="display:block;width:300px;height:120px"><a id="video-title" href="/watch?v=${id}" title="${t}">${t}</a><div><a href="/@${h}"><yt-avatar-shape style="display:block;width:36px;height:36px"></yt-avatar-shape></a></div><ytd-channel-name><a href="/@${h}">${n}</a></ytd-channel-name></ytd-rich-item-renderer>`;
+let f = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n, x); if (!c) f++; };
+const b = await chromium.launch({ channel: 'chromium' });
+const pg = await b.newPage();
+await pg.setContent(`<html><head><style>${css}</style></head><body>${card('v1', 'blk', 'Blk', 'Cooking')}${card('v2', 'soft', 'Soft', 'Gardening')}${card('v3', 'ok', 'Ok', 'Walking')}</body></html>`);
+await pg.addScriptTag({ content: out.outputFiles[0].text });
+await pg.evaluate(() => window.start({ enabled: true }));
+await pg.evaluate(async () => {
+  await window.st.setsOp({ op: 'importSet', source: { id: 'b', label: 'Big' }, channels: [{ handle: '@blk', name: 'blk' }], mode: 'replace' });
+  await window.st.setsOp({ op: 'importSet', source: { id: 's', label: 'Soft' }, channels: [{ handle: '@soft', name: 'soft' }], mode: 'replace' });
+  await window.st.setsOp({ op: 'setSourceMode', id: 's', mode: 'badge' });
+});
+await pg.waitForTimeout(800);
+const vis = (id) => pg.isVisible('#' + id);
+const badges = () => pg.evaluate(() => [...document.querySelectorAll('.aif-possible')].map((e) => e.closest('ytd-rich-item-renderer').id));
+ok('Block list hidden, Badge-only list visible with a badge, others plain', !(await vis('v1')) && (await vis('v2')) && (await vis('v3')) && JSON.stringify(await badges()) === '["v2"]', JSON.stringify(await badges()));
+await pg.evaluate(() => window.st.setsOp({ op: 'setSourceMode', id: 's', mode: 'block' }));
+await pg.waitForTimeout(800);
+ok('switching to Block hides it and drops the badge', !(await vis('v2')) && (await badges()).length === 0);
+await pg.evaluate(() => window.st.setsOp({ op: 'setSourceMode', id: 's', mode: 'badge' }));
+await pg.waitForTimeout(800);
+ok('switching back shows it again with a badge', (await vis('v2')) && JSON.stringify(await badges()) === '["v2"]');
+await b.close(); console.log(f ? f + ' FAILED' : 'ALL PASS'); process.exit(f ? 1 : 0);

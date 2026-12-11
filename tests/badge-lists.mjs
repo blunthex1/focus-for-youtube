@@ -1,0 +1,64 @@
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+import fs from 'node:fs';
+const out = await build({ stdin: { contents: `
+import { memoryStorage } from '/home/claude/newext/src/aifilter/core/storage.js';
+import { makeMatcher, exportAiData, restoreAll, cleanIndex } from '/home/claude/newext/src/aifilter/core/sets.js';
+import { evaluate, compileRules, sanitizeSettings } from '/home/claude/newext/src/aifilter/core/rules.js';
+export { memoryStorage, makeMatcher, exportAiData, restoreAll, cleanIndex, evaluate, compileRules, sanitizeSettings };
+`, resolveDir: '/home/claude/newext', loader: 'js' }, bundle: true, format: 'esm', write: false, platform: 'node' });
+fs.writeFileSync('/tmp/badge-bundle.mjs', out.outputFiles[0].text);
+const m = await import('/tmp/badge-bundle.mjs');
+let f = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n, x); if (!c) f++; };
+const ch = (h) => ({ handle: '@' + h, name: h });
+const imp = (s, id, hs) => s.setsOp({ op: 'importSet', source: { id, label: 'list ' + id }, channels: hs.map((h) => ({ handle: '@' + h, name: h })), mode: 'replace' });
+const verdict = async (s, channel, title = 'a cat video', extra = {}) => {
+  const settings = await s.load();
+  const mt = m.makeMatcher(await s.loadSets());
+  const c = m.compileRules({ ...settings, ...extra });
+  c.setMatch = (x) => (mt ? mt(x) : null); c.setWarn = (x) => (mt?.warn ? mt.warn(x) : null);
+  return m.evaluate({ title, channel }, c);
+};
+const s = m.memoryStorage({});
+await imp(s, 'big', ['aa', 'ab']); await imp(s, 'soft', ['sa', 'sb']);
+ok('new lists default to block', (await s.loadSetInfo()).index.every((x) => x.mode === 'block'));
+let v = await verdict(s, ch('sa'));
+ok('block list hides', v.blocked && v.ai);
+await s.setsOp({ op: 'setSourceMode', id: 'soft', mode: 'badge' });
+ok('mode saved in the index', (await s.loadSetInfo()).index.find((x) => x.id === 'soft').mode === 'badge');
+v = await verdict(s, ch('sa'));
+ok('badge list: not hidden, marked possible, not counted for learning', !v.blocked && v.kind === 'possible' && v.listed === true, JSON.stringify(v));
+ok('badge shows even with "Possibly AI" off', !(await verdict(s, ch('sa'), 'x', { possible: false })).blocked && (await verdict(s, ch('sa'), 'x', { possible: false })).kind === 'possible');
+ok('other list still hides', (await verdict(s, ch('aa'))).blocked);
+ok('a strong keyword still hides a badge-list channel', (await verdict(s, ch('sa'), 'This film was made entirely by AI')).blocked);
+await s.save({ ...(await s.load()), allowedChannels: [{ key: '@sa', name: 'sa' }] });
+ok('Always allowed beats a badge list', (await verdict(s, ch('sa'))).kind === 'allowed');
+await s.save({ ...(await s.load()), allowedChannels: [], enabled: false });
+ok('AI filter off: no badge', (await verdict(s, ch('sa'))).kind !== 'possible');
+await s.save({ ...(await s.load()), enabled: true });
+// updating a list keeps its choice
+await imp(s, 'soft', ['sa', 'sc']);
+ok('updating keeps Badge only', (await s.loadSetInfo()).index.find((x) => x.id === 'soft').mode === 'badge');
+await s.setsOp({ op: 'setSourceMode', id: 'nope', mode: 'badge' });
+ok('unknown list id ignored', (await s.loadSetInfo()).index.length === 2);
+await s.setsOp({ op: 'setSourceMode', id: 'soft', mode: 'weird' });
+ok('bad mode becomes block', (await s.loadSetInfo()).index.find((x) => x.id === 'soft').mode === 'block');
+await s.setsOp({ op: 'setSourceMode', id: 'soft', mode: 'badge' });
+// backup: mode travels, old files without a mode load as block
+const exp = await s.exportAi();
+ok('export has no learned words by default', !('learn' in exp));
+const s2 = m.memoryStorage({});
+await s2.setsOp({ op: 'restoreAll', data: JSON.parse(JSON.stringify(exp)) });
+ok('restore keeps Badge only', (await s2.loadSetInfo()).index.find((x) => x.id === 'soft').mode === 'badge');
+ok('files from before have no mode: block', m.cleanIndex([{ id: 'x', label: 'x', count: 1, at: 1 }])[0].mode === 'block');
+// learned words: opt in
+await s.setsOp({ op: 'learnAdd', delta: { 'made by ai': [6, 0], 'cat video': [0, 4] }, names: { cozy: [3, 0] }, ac: 5, oc: 2 });
+const withL = await m.exportAiData(s.rawApi || { storage: { local: { get: (k) => s.raw ? Promise.resolve(Object.fromEntries([].concat(k).filter((x) => x in s.raw).map((x) => [x, structuredClone(s.raw[x])]))) : null } } }, { learn: true });
+ok('opt-in export has learned words', withL.learn?.p?.['made by ai']?.[0] === 6 && withL.learn.names.cozy[0] === 3, JSON.stringify(withL.learn?.ac));
+const s3 = m.memoryStorage({});
+await s3.setsOp({ op: 'learnAdd', delta: { keepme: [1, 1] }, names: {}, ac: 0, oc: 0 });
+await s3.setsOp({ op: 'restoreAll', data: JSON.parse(JSON.stringify(exp)) });
+ok('restore without learned words keeps the current ones', !!(await s3.loadLearn()).p.keepme);
+await s3.setsOp({ op: 'restoreAll', data: JSON.parse(JSON.stringify(withL)) });
+const l3 = await s3.loadLearn();
+ok('restore with learned words replaces them', l3.p['made by ai']?.[0] === 6 && !l3.p.keepme && l3.ac === 5);
+console.log(f ? f + ' FAILED' : 'ALL PASS'); process.exit(f ? 1 : 0);

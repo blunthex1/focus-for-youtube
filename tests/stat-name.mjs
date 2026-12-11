@@ -1,0 +1,40 @@
+// A view count ("1M", "1.2M views") or an age ("5d ago") read from a card must never be taken for the channel name
+// (a blocked channel called "1M" was hiding every video with 1 million views).
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { build } from '/opt/npm-tools/node_modules/esbuild/lib/main.js';
+const out = await build({ entryPoints: [new URL('../src/aifilter/core/youtube.js', import.meta.url).pathname], bundle: true, format: 'iife', globalName: 'YT', write: false, logLevel: 'error' });
+const b = await chromium.launch(); const p = await b.newPage(); await p.setContent('<body></body>'); await p.addScriptTag({ content: out.outputFiles[0].text });
+let fail = 0;
+const R = 'yt-content-metadata-view-model__metadata-row', T = 'yt-core-attributed-string';
+const row = (...items) => `<div class="${R}">${items.map((x) => `<span class="${T} yt-content-metadata-view-model__metadata-text">${x}</span>`).join('')}</div>`;
+const card = (inner) => `<yt-lockup-view-model><a href="/watch?v=abcdefghijk"><h3>Some title</h3></a>${inner}</yt-lockup-view-model>`;
+const name = (html) => p.evaluate((h) => { document.body.innerHTML = h; return YT.extractCard(document.body.firstElementChild)?.channel?.name ?? null; }, html);
+const t = async (label, html, want) => { const got = await name(html); if (got !== want) fail++; console.log(got === want ? 'PASS' : 'FAIL', label, '->', JSON.stringify(got), '(want ' + JSON.stringify(want) + ')'); };
+await t('channel-page card: one row "1M" + "5d ago" (no channel shown)', card(row('1M', '5d ago')), null);
+await t('"1.2M views" + age', card(row('1.2M views', '5d ago')), null);
+await t('"2,345 views"', card(row('2,345 views', '3 days ago')), null);
+await t('"No views"', card(row('No views', '1 hour ago')), null);
+await t('German "1,2 Mio. Aufrufe"', card(row('1,2 Mio. Aufrufe', 'vor 5 Tagen')), null);
+await t('"▷ 1M" with the play icon text', card(row('▷ 1M', '5d ago')), null);
+await t('stat row and age in two separate rows', card(row('1M views') + row('5d ago')), null);
+await t('two rows: channel first, stats second', card(row('Combat Debrief') + row('1M views', '5d ago')), 'Combat Debrief');
+await t('collab "A and B" in the first row still gives A', card(row('Combat Debrief and War Debrief', '1M views', '5d ago')), 'Combat Debrief');
+await t('a real channel called "1M" in the channel-name element is kept', card('<ytd-channel-name><div id="text">1M</div></ytd-channel-name>' + row('1M views', '5d ago')), '1M');
+await t('channel called "2 Chainz" (two rows) is kept', card(row('2 Chainz') + row('1M views', '5d ago')), '2 Chainz');
+await t('channel called "7 Days to Die" in a collab-style row is kept', card(row('7 Days to Die', '1M views', '5d ago')), '7 Days to Die');
+await t('collab row "A" + "and 3 more" + stats side by side (no spaces in the text)', card(row('Tim Pool Show', 'and 3 more', '3.2M', '3d ago') + row('x')), 'Tim Pool Show');
+await t('same, single-row layout', card(row('HarmNone', 'and 3 more', '3.2M', '3d ago')), 'HarmNone');
+await t('"A and 3 more" with a space', card(row('Tim Pool Show and 3 more', '3.2M views', '3d ago')), 'Tim Pool Show');
+await t('a name containing "and" is kept', card(row('Brandon Sanderson') + row('1M views', '5d ago')), 'Brandon Sanderson');
+await t('collab "A" | "and B" | views | age side by side -> A', card(row('Betfleex', 'and Новости Втренде', '30K', '11h ago') + row('x')), 'Betfleex');
+await t('collab "A" | "and B" | views | age in one row -> A', card(row('Billboard Latin', 'and Billboard', '815K', '8d ago')), 'Billboard Latin');
+await t('name with views and age stuck to it is cleaned (spaces)', card(row('LOS MAS GRANDES MX 263K 2d ago') + row('x')), 'LOS MAS GRANDES MX');
+await t('name with views and age stuck to it is cleaned (no spaces)', card(row('Betfleexand Новости Втренде30K11h ago') + row('x')), 'Betfleexand Новости Втренде');
+await t('a name ending in a number is kept', card(row('Radio 2000') + row('1M views', '5d ago')), 'Radio 2000');
+const bare = (...items) => `<div class="${R}">${items.map((x) => `<span>${x}</span>`).join('')}</div>`; // pieces with no helpful classes
+const badge = '<svg width="10" height="10"><path d="M0 0"/></svg>';
+await t('collab with a second NAMED channel, badges between, plain spans', card(bare('RADIOMOJARRA', badge, 'and Radiomojarra shorts', badge, '73K', '6h ago') + bare('x')), 'RADIOMOJARRA');
+await t('same with the pieces in one row only', card(bare('RADIOMOJARRA' + badge, 'and Radiomojarra shorts' + badge, '73K', '6h ago')), 'RADIOMOJARRA');
+await t('HBO Max | badge | and 2 more | 2.9M | 7h ago', card(bare('HBO Max' + badge, 'and 2 more', '2.9M', '7h ago') + bare('x')), 'HBO Max');
+await t('name written in several pieces without a joiner is kept whole', card(bare('Tim', ' Pool', ' Show') + row('1M views', '5d ago')), 'Tim Pool Show');
+await b.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);

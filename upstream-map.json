@@ -1,0 +1,186 @@
+{
+ "ambient_lighting": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "change_thumbnails_per_row": {
+  "css": "extension/styles.css",
+  "js": "extension/general/general.js, extension/init.js"
+ },
+ "channel_default_tab": {
+  "css": "",
+  "js": "web-accessible/channel.js, web-accessible/functions.js, web-accessible/init.js"
+ },
+ "channel_trailer_autoplay": {
+  "css": "",
+  "js": "web-accessible/functions.js"
+ },
+ "day_of_week": {
+  "css": "",
+  "js": "web-accessible/appearance.js, web-accessible/core.js, web-accessible/functions.js"
+ },
+ "disable_auto_dubbing": {
+  "css": "",
+  "js": "web-accessible/core.js, web-accessible/functions.js, web-accessible/player.js"
+ },
+ "forced_theater_mode": {
+  "css": "",
+  "js": "web-accessible/appearance.js, web-accessible/core.js, web-accessible/functions.js"
+ },
+ "full_screen_quality": {
+  "css": "",
+  "js": "web-accessible/init.js, web-accessible/player.js"
+ },
+ "header_position": {
+  "css": "extension/appearance/comments/comments.css, extension/appearance/header/header.css, extension/appearance/player/player.css",
+  "js": "web-accessible/settings.js"
+ },
+ "hide_ai_summary": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "hide_ask_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_clip_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_download_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_includes_paid_promotion": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "hide_more_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_report_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_save_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_share_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_thanks_button": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "hide_voice_search_button": {
+  "css": "extension/appearance/header/header.css",
+  "js": ""
+ },
+ "join": {
+  "css": "extension/appearance/details/details.css",
+  "js": "web-accessible/appearance.js, web-accessible/channel.js, web-accessible/player.js, web-accessible/playlist-complete-playlist.js, web-accessible/themes.js"
+ },
+ "player_color": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "player_hide_annotations": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "player_hide_cards": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "player_quality": {
+  "css": "",
+  "js": "web-accessible/functions.js, web-accessible/player.js, web-accessible/shortcuts.js"
+ },
+ "player_quality_playlist": {
+  "css": "",
+  "js": "web-accessible/player.js"
+ },
+ "player_quality_without_focus": {
+  "css": "",
+  "js": "web-accessible/functions.js, web-accessible/player.js"
+ },
+ "player_size": {
+  "css": "extension/appearance/comments/comments.css, extension/appearance/player/player.css, extension/appearance/sidebar/sidebar.css",
+  "js": "web-accessible/appearance.js, web-accessible/core.js, web-accessible/functions.js, web-accessible/player.js"
+ },
+ "player_subtitles": {
+  "css": "extension/appearance/player/player.css",
+  "js": "web-accessible/functions.js, web-accessible/player.js"
+ },
+ "player_transparent_background": {
+  "css": "extension/appearance/player/player.css",
+  "js": ""
+ },
+ "playlist_reverse": {
+  "css": "",
+  "js": "web-accessible/functions.js, web-accessible/init.js, web-accessible/playlist.js"
+ },
+ "popup_ad": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "purchase": {
+  "css": "extension/appearance/details/details.css",
+  "js": ""
+ },
+ "remove_home_page_shorts": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "remove_subscriptions_live_streams": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "remove_subscriptions_shorts": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "remove_trending_shorts": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "side_panels": {
+  "css": "extension/appearance/sidebar/sidebar.css",
+  "js": "extension/appearance/sidebar/sidebar.js, extension/init.js"
+ },
+ "squared_thumbnails": {
+  "css": "extension/general/general.css",
+  "js": ""
+ },
+ "subscribe": {
+  "css": "extension/appearance/details/details.css",
+  "js": "web-accessible/appearance.js, web-accessible/themes.js"
+ },
+ "theme_primary_color": {
+  "css": "",
+  "js": "web-accessible/core.js, web-accessible/themes.js"
+ },
+ "theme_secondary_color": {
+  "css": "",
+  "js": "web-accessible/core.js, web-accessible/themes.js"
+ },
+ "up_next_autoplay": {
+  "css": "",
+  "js": "web-accessible/functions.js, web-accessible/player.js"
+ },
+ "player_loudness_normalization": {
+  "css": "",
+  "js": "web-accessible/functions.js, web-accessible/player.js"
+ },
+ "theme": {
+  "css": "",
+  "js": "web-accessible/themes.js"
+ },
+ "player_autoplay_disable": {
+  "css": "",
+  "js": "web-accessible/functions.js"
+ }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- toolbar (16/32 px): no tile, the ring fills the whole icon like other toolbar icons; thick so it reads at 16 px -->
+  <circle cx="64" cy="64" r="54" fill="none" stroke="#03a9f4" stroke-width="20"/>
+  <path d="M52 36 L92 64 L52 92 Z" fill="#03a9f4" stroke="#03a9f4" stroke-width="6" stroke-linejoin="round"/>
+</svg>

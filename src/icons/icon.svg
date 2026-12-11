@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Focus for YouTube: a lens ring around a play triangle, light blue on a dark tile -->
+  <rect width="128" height="128" rx="28" fill="#0f141a"/>
+  <circle cx="64" cy="64" r="38" fill="none" stroke="#03a9f4" stroke-width="9"/>
+  <path d="M54 46 L82 64 L54 82 Z" fill="#03a9f4" stroke="#03a9f4" stroke-width="3" stroke-linejoin="round"/>
+</svg>

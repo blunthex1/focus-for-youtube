@@ -1,0 +1,12 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { readFileSync } from 'node:fs';
+const css = readFileSync(new URL('../src/sponsor/skip.css', import.meta.url), 'utf8');
+const b = await chromium.launch({ channel: 'chromium' }); const pg = await b.newPage();
+await pg.setContent(`<style>${css}</style><div id="p" class="html5-video-player" style="position:relative;width:600px;height:340px"><button class="sps-skip-button sps-poi-button" id="b">Jump to highlight</button><button class="sps-skip-button" id="s">Skip sponsor</button></div>`);
+const o = (id) => pg.evaluate((i) => [getComputedStyle(document.getElementById(i)).opacity, getComputedStyle(document.getElementById(i)).pointerEvents], id);
+console.log('controls shown: highlight', await o('b'), '(want 1,auto)');
+await pg.evaluate(() => document.getElementById('p').classList.add('ytp-autohide')); await pg.waitForTimeout(500);
+console.log('controls hidden: highlight', await o('b'), '(want 0,none) | skip button', await o('s'), '(want 1,auto: unchanged)');
+await pg.evaluate(() => document.getElementById('p').classList.remove('ytp-autohide')); await pg.waitForTimeout(500);
+console.log('controls back: highlight', await o('b'), '(want 1,auto)');
+await b.close();

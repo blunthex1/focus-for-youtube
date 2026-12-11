@@ -1,0 +1,12 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const dist = '/home/claude/newext/dist'; let f = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) f++; };
+const ctx = await chromium.launchPersistentContext('/tmp/ext-prof7-' + Date.now(), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
+let sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'); const id = sw.url().split('/')[2];
+const pg = await ctx.newPage();
+const vis = async (s) => pg.$eval(s, (e) => e.offsetParent !== null);
+await pg.goto(`chrome-extension://${id}/options/aifilter.html?embed`); await pg.waitForTimeout(500);
+ok('embedded: export/import hidden', !(await vis('#exportBtn')) && !(await vis('#importBtn')));
+ok('embedded: reset stays', await vis('#resetBtn'));
+await pg.goto(`chrome-extension://${id}/options/aifilter.html`); await pg.waitForTimeout(500);
+ok('standalone: all buttons', (await vis('#exportBtn')) && (await vis('#importBtn')) && (await vis('#resetBtn')));
+await ctx.close(); console.log(f ? f + ' FAILED' : 'ALL PASS'); process.exit(f ? 1 : 0);
