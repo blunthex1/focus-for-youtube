@@ -18,13 +18,13 @@ const WATCH = (date) => `<html><body><ytd-app><ytd-watch-flexy><div id="microfor
 <script>document.querySelector('button[aria-label=Close]').addEventListener('click',()=>{ document.getElementById('p1').remove(); });</script></body></html>`;
 
 async function session(settings, cookie) {
-  const ctx = await chromium.launchPersistentContext('/tmp/ft' + Date.now() + Math.random(), { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await chromium.launchPersistentContext('/tmp/ft' + Date.now() + Math.random(), { headless: true, timezoneId: 'UTC', channel: 'chromium', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   await new Promise((r) => setTimeout(r, 800));
   if (settings) await sw.evaluate((x) => chrome.storage.local.set(x), settings);
   if (cookie) await ctx.addCookies([{ name: 'PREF', value: cookie, domain: '.youtube.com', path: '/', secure: true }]);
   await ctx.route('https://www.youtube.com/v.webm', (r) => r.fulfill({ contentType: 'video/webm', body: WEBM }));
-  await ctx.route(/youtube\.com\/(?!v\.webm)/, (r) => { const u = new URL(r.request().url()); const body = u.pathname === '/watch' ? WATCH(u.searchParams.get('d') || '2024-03-15') : u.pathname.startsWith('/@') ? CHANNEL : HOME; r.fulfill({ contentType: 'text/html', body }); });
+  await ctx.route(/youtube\.com\/(?!v\.webm)/, (r) => { const u = new URL(r.request().url()); const body = u.pathname === '/watch' ? WATCH(u.searchParams.get('d') || '2024-03-15T12:00:00-07:00') : u.pathname.startsWith('/@') ? CHANNEL : HOME; r.fulfill({ contentType: 'text/html', body }); });
   return ctx;
 }
 for (const [label, settings] of [['sample settings', SAMPLE], ['fresh install', null]]) {
@@ -55,9 +55,9 @@ for (const [label, settings] of [['sample settings', SAMPLE], ['fresh install', 
   ok(`${label}: channel trailer ${on ? 'kept from autoplaying' : 'autoplays as usual'}`, selfStart === (on ? 'stopped' : 'playing'), 'trailer by itself: ' + selfStart);
   ok(`${label}: playing the trailer yourself works`, userStart === 'playing', userStart);
   // day of week + side panels
-  await p.goto('https://www.youtube.com/watch?v=x&d=2024-03-15'); await p.waitForTimeout(1200);
+  await p.goto('https://www.youtube.com/watch?v=x&d=2024-03-15T12:00:00-07:00'); await p.waitForTimeout(1200);
   const day1 = await p.evaluate(() => document.querySelector('.ytd-day-of-week')?.textContent.trim() || null);
-  await p.evaluate(() => { document.querySelector('#microformat script').textContent = '{"uploadDate":"2024-03-17"}'; history.pushState({}, '', '/watch?v=y&d=2024-03-17'); document.dispatchEvent(new Event('yt-navigate-finish')); });
+  await p.evaluate(() => { document.querySelector('#microformat script').textContent = '{"uploadDate":"2024-03-17T12:00:00-07:00"}'; history.pushState({}, '', '/watch?v=y&d=2024-03-17T12:00:00-07:00'); document.dispatchEvent(new Event('yt-navigate-finish')); });
   await p.waitForTimeout(600);
   const day2 = await p.evaluate(() => document.querySelector('.ytd-day-of-week')?.textContent.trim() || null);
   await p.click('button[aria-label=Close]'); await p.waitForTimeout(200);

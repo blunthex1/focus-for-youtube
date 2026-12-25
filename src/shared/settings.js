@@ -234,6 +234,7 @@ export const SETTINGS = {
   "hide_premieres": { "type": "bool", "off": null, "label": "Hide premieres and upcoming videos in feeds", "group": "General" },
   "hide_sign_in": { "type": "bool", "off": null, "label": "Hide the Sign in buttons (top bar and left menu)", "group": "General" },
   "hide_free_movies": { "type": "bool", "off": null, "label": "Hide the \"Free movies\" shelf on the home page", "group": "General" },
+  "hide_top_news": { "type": "bool", "off": null, "label": "Hide the \"Top news\" shelf on the home page", "group": "General" },
   "remove_home_page_shorts": {
     "type": "bool",
     "off": false,

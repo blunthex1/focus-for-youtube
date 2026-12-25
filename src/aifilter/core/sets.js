@@ -24,6 +24,9 @@ export const MIGRATED_KEY = 'aifMigrated';
 export const LEGACY_ID = 'legacy';
 export const BACKUP_FORMAT = 2;
 
+export const SETS_MAX = 20; // imported lists
+export const TOO_MANY = 'too many lists'; // the error of importing one more
+
 const ID_RE = /^[a-z0-9_-]{1,40}$/;
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
 
@@ -41,7 +44,7 @@ export function cleanIndex(raw) {
     if (!s || seen.has(s.id)) continue;
     seen.add(s.id);
     out.push({ ...s, count: Number.isInteger(r.count) && r.count >= 0 ? r.count : 0, at: Number.isFinite(r.at) ? r.at : 0, mode: r.mode === 'badge' ? 'badge' : 'block' });
-    if (out.length >= 20) break;
+    if (out.length >= SETS_MAX) break;
   }
   return out;
 }
@@ -91,12 +94,13 @@ export function makeMatcher(sets) {
 export async function importSet(api, { source, channels, entries, mode }) {
   const src = cleanSource(source);
   if (!src) throw new Error('bad list id');
+  const index = await loadSetIndex(api);
+  const old = index.find((m) => m.id === src.id);
+  if (!old && index.length >= SETS_MAX) throw new Error(TOO_MANY); // (it used to be saved, but was never used)
   let list = entries || (channels || []).map((c) => channelEntry(c)).filter((e) => e && e.key);
   const truncated = list.length > SET_MAX;
   if (truncated) list = list.slice(0, SET_MAX);
   let next = buildSet(list);
-  const index = await loadSetIndex(api);
-  const old = index.find((m) => m.id === src.id);
   const prev = old ? decodeSet((await store(api).get(SET_PREFIX + src.id))?.[SET_PREFIX + src.id]) : emptySet();
   if (mode === 'add' && old) next = mergeSets(prev, next);
   const kept = sharedCount(prev, next);
@@ -197,9 +201,20 @@ export async function exportAiData(api = globalThis.chrome, { learn = false } = 
   return out;
 }
 
-async function clearSets(api) {
-  const index = await loadSetIndex(api);
-  await store(api).remove([INDEX_KEY, ARCHIVE_KEY, ...index.map((m) => SET_PREFIX + m.id)]);
+/** Save `write` in place of everything the AI Filter had. The new data is saved before the old lists are deleted, so nothing is lost
+ *  when it can't be saved (the extension's storage is full). They used to be deleted first. */
+async function replaceSets(api, write) {
+  const before = [ARCHIVE_KEY, ...(await loadSetIndex(api)).map((m) => SET_PREFIX + m.id)];
+  try {
+    await store(api).set(write);
+  } catch {
+    // Perhaps there is only no room for old and new together: make room, and put the old lists back if that isn't enough either
+    const old = await store(api).get(before);
+    await store(api).remove(before);
+    try { await store(api).set(write); } catch (e) { await store(api).set(old); throw e; }
+  }
+  const gone = before.filter((k) => !(k in write));
+  if (gone.length) await store(api).remove(gone);
 }
 
 /** Replace everything with a format 2 export. Returns the new settings. */
@@ -215,14 +230,13 @@ export async function restoreAll(api, data) {
     write[SET_PREFIX + m.id] = encodeSet(set); // re-saved from what was read, so only valid sets are kept
     rows.push({ ...m, count: setSize(set) });
   }
-  await clearSets(api);
   const archive = decodeSet(data?.archive);
   if (setSize(archive)) write[ARCHIVE_KEY] = encodeSet(archive);
   write[INDEX_KEY] = rows;
   write[SETTINGS_KEY] = settings;
   write[MIGRATED_KEY] = 2;
   if (data?.learn && typeof data.learn === 'object') write[LEARN_KEY] = cleanData(data.learn); // a backup without learned words keeps the current ones
-  await store(api).set(write);
+  await replaceSets(api, write);
   await learnOp(api, { op: 'learnSourcePrune', keep: rows.map((r) => r.id) }); // learned name counts of lists that are gone
   return settings;
 }
@@ -232,10 +246,14 @@ export async function restoreOld(api, rawSettings) {
   const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
   const list = Array.isArray(raw.aiChannels) ? raw.aiChannels : [];
   const settings = sanitizeSettings({ ...raw, aiChannels: [] });
-  await clearSets(api);
-  await store(api).set({ [SETTINGS_KEY]: settings, [MIGRATED_KEY]: 2 });
   const entries = list.filter((e) => e && typeof e.key === 'string' && e.key).map((e) => ({ key: e.key, name: typeof e.name === 'string' ? e.name : e.key }));
-  if (entries.length) await importSet(api, { source: { id: LEGACY_ID, label: 'Your earlier AI list (converted)' }, entries, mode: 'replace' });
+  const write = { [SETTINGS_KEY]: settings, [MIGRATED_KEY]: 2, [INDEX_KEY]: [] };
+  if (entries.length) {
+    const set = buildSet(entries.slice(0, SET_MAX));
+    write[SET_PREFIX + LEGACY_ID] = encodeSet(set);
+    write[INDEX_KEY] = [{ id: LEGACY_ID, label: 'Your earlier AI list (converted)', url: '', count: setSize(set), at: Date.now(), mode: 'block' }];
+  }
+  await replaceSets(api, write);
   await learnOp(api, { op: 'learnSourcePrune', keep: entries.length ? [LEGACY_ID] : [] });
   return settings;
 }

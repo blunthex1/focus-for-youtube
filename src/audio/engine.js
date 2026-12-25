@@ -123,6 +123,9 @@ function tick() {
   for (const v of active) {
     if (!v.isConnected) { active.delete(v); continue; } // Twitch/YouTube removed this player
     const n = hooked.get(v);
+    // A video can start muted or paused and get its sound seconds later. Until the first real measurement, keep the
+    // 'new stream' fast-settle window open so it starts counting when sound actually flows (as on Twitch and Kick).
+    if (n.loud === null && (v.paused || v.muted)) n.since = performance.now();
     if (settings.autoVolume && !v.paused && !v.muted && v.volume > 0.001) {
       // The player's own volume slider lowers the sound BEFORE it reaches us, so take it back out of the measurement:
       // auto volume judges the stream's real loudness, and your slider stays yours (it used to boost loud streams just

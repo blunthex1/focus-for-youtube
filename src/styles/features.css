@@ -98,6 +98,8 @@ html[it-hide-explore-topics='true'] ytd-rich-section-renderer:has(> #content > y
 html[it-hide-explore-topics='true'] ytd-chips-shelf-with-video-shelf-renderer { display: none !important; }
 /* hide_free_movies: shelves marked by features.js (found by their heading: no stable hook to match in CSS) */
 html[it-hide-free-movies='true'] ytd-rich-section-renderer[it-shelf-gone] { display: none !important; }
+/* hide_top_news: the same, for the "Top news" shelf */
+html[it-hide-top-news='true'] ytd-rich-section-renderer[it-news-gone] { display: none !important; }
 
 /* hide_related_sidebar: the list of recommended videos beside (or, in theater mode, under) the video. The live chat, the
    playlist panel and the comments are separate elements and stay. Not an ImprovedTube setting. */

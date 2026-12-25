@@ -42,6 +42,7 @@ export const SECTIONS = [
     { key: 'hide_ai_summary', group: 'Feeds and home page', label: 'AI summaries', value: true },
     { key: 'hide_explore_topics', group: 'Feeds and home page', label: '"Explore more topics" section on the home page', value: true },
     { key: 'hide_free_movies', group: 'Feeds and home page', label: '"Free movies" shelf on the home page (Free Primetime movies and similar)', value: true },
+    { key: 'hide_top_news', group: 'Feeds and home page', label: '"Top news" shelf on the home page (also Breaking / Latest news and Top stories)', value: true },
     { key: 'remove_home_page_shorts', group: 'Feeds and home page', label: 'Shorts on the home page', value: true },
     { key: 'remove_subscriptions_shorts', group: 'Feeds and home page', label: 'Shorts in subscriptions', value: true },
     { key: 'remove_trending_shorts', group: 'Feeds and home page', label: 'Shorts in trending', value: true },

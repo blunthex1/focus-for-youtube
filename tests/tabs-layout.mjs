@@ -21,14 +21,14 @@ for (const [i, name] of tabs.entries()) {
 const has = (tab, key) => where[tab]?.includes(key);
 ok('Layout: theater, theme, thumbnails per row, zoom animation', ['forced_theater_mode', 'theme', 'change_thumbnails_per_row', 'disable_page_transition', 'header_position'].every((k) => has('Layout', k)) && where.Layout.length === 13, where.Layout.length);
 ok('Player: quality, progress bar color, auto dark switch, transparent background', ['player_quality', 'player_color', 'auto_dark_colors', 'player_transparent_background'].every((k) => has('Player', k)) && where.Player.length === 11, where.Player.length);
-ok('Hide: shelves, buttons and the player clutter in one tab', ['hide_ai_summary', 'subscribe', 'hide_more_button', 'ambient_lighting', 'popup_ad'].every((k) => has('Hide', k)) && where.Hide.length === 29, where.Hide.length);
+ok('Hide: shelves, buttons and the player clutter in one tab', ['hide_ai_summary', 'subscribe', 'hide_more_button', 'ambient_lighting', 'popup_ad'].every((k) => has('Hide', k)) && where.Hide.length === 30, where.Hide.length);
 ok('Channels and Audio unchanged', where.Channels.length === 3 && where.Audio.length === 8);
 await pg.click('#tabs button:text-is("Hide")');
 const heads = await pg.$$eval('.pane:not([hidden]) .group-title', (h) => h.map((x) => x.textContent));
 ok('Hide has three headings', JSON.stringify(heads) === JSON.stringify(['Feeds and home page', 'Video page', 'Player clutter']), heads.join(' | '));
 // every setting is still reachable exactly once
 const all = Object.values(where).flat();
-ok('67 settings, each shown once', all.length === 67 && new Set(all).size === 67, all.length);
+ok('68 settings, each shown once', all.length === 68 && new Set(all).size === 68, all.length);
 ok('the two diagnostics switches sit on the Tools tab', ['fit_trace', 'controls_trace', 'autoplay_trace'].every((k) => has('Tools', k)), JSON.stringify(where.Backup || null));
 await pg.screenshot({ path: '/tmp/tabs-popup.png', clip: { x: 0, y: 0, width: 400, height: 200 } });
 await ctx.close();

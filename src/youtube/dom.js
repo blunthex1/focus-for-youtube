@@ -32,12 +32,14 @@ export const YT = {
   adShowing: '.html5-video-player.ad-showing',
   mainVideo: '.html5-main-video, .video-stream',
   masthead: 'ytd-masthead',
+  miniplayerOpen: 'ytd-app[miniplayer-is-active]', //        the video goes on in the small player in the corner
   // live streams in theater mode: YouTube's "fixed panels" layout pins the chat to the screen beside the player
   fixedPanelsFlexy: 'ytd-watch-flexy[fixed-panels]',
   pinnedChatCandidates: ['#panels-full-bleed-container', '#chat-container', 'ytd-live-chat-frame#chat', '#secondary #chat'],
   // where the upload date is shown under a video (ImprovedTube: appearance.js dayOfWeek)
   uploadDateJson: '#microformat script',
   uploadDateMeta: '[itemprop=datePublished]',
+  uploadDateMetaFor: 'meta[itemprop=identifier]', //         the ID of the video those tags on the page are about
   infoStrings: ['#info span:nth-child(2)', '#info #info-strings yt-formatted-string'],
   // side panels (ImprovedTube: extension/appearance/sidebar/sidebar.js sidePanels)
   sidePanel: '#secondary #panels > *',
@@ -47,8 +49,9 @@ export const YT = {
   theaterCookie: 'wide=1',
 };
 
-// Links to a channel's home page (ImprovedTube core.js regex.channel_home_page / channel_home_page_postfix)
-export const CHANNEL_HOME = /\/@|((channel|user|c)\/)[^/]+(\/featured)?\/?$/;
+// Links to a channel's home page, tested on the path (ImprovedTube core.js regex.channel_home_page / channel_home_page_postfix;
+// its version also matches the channel's other tabs, and addresses of other sites with "/@" in them)
+export const CHANNEL_HOME = /^\/(@[^/]+|(channel|user|c)\/[^/]+)(\/featured)?\/?$/;
 export const CHANNEL_HOME_POSTFIX = /\/(featured)?\/?$/;
 // Any channel page, and its non-home tabs (ImprovedTube functions.js, trailer autoplay)
 export const CHANNEL_ANY = /\/(@|c\/@?|channel\/|user\/)[^/]+/;
@@ -66,6 +69,14 @@ export function pageTypeFor(url) {
   if (u.pathname.startsWith('/feed/subscriptions')) return 'subscriptions';
   if (u.pathname.startsWith('/feed/trending')) return 'trending';
   return 'other';
+}
+
+/** A video's page: /watch, or /live/<id> (YouTube keeps that address when a stream is opened from such a link). */
+export const isVideoPage = (loc = location) => pageTypeFor(loc.href) === 'video';
+/** The ID of the video whose page is open (null on other pages). */
+export function openVideoId(loc = location) {
+  if (loc.pathname === '/watch') return new URLSearchParams(loc.search).get('v');
+  return /^\/live\/([^/]+)/.exec(loc.pathname)?.[1] || null;
 }
 
 export function isTheater(flexy) {

@@ -27,7 +27,7 @@ const file = '/tmp/backup-new.json';
 await dl.saveAs(file);
 const name = dl.suggestedFilename();
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-ok('file name has the version', /^focus-for-youtube-v1\.9\.4-settings-/.test(name), name);
+ok('file name has the version', new RegExp('^focus-for-youtube-v' + JSON.parse((await import('node:fs')).readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')).version.replace(/\./g, '\\.') + '-settings-').test(name), name);
 ok('marker and new key present, old key absent', data._focusBackup?.format === 2 && data.aiFilter2 && !data.aiFilterSettings, Object.keys(data).join());
 ok('file holds everything', data.aiFilter2.settings.aiChannels.length === 1 && Object.keys(data.aiFilter2.sets).length === 1);
 console.log('file size KB', Math.round(fs.statSync(file).size / 1024));

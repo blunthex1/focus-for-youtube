@@ -48,8 +48,8 @@ const sizes = [];
 for (const t of ['Layout', 'Player', 'Hide', 'Channels', 'AI Filter', 'Sponsor', 'Tools']) {
   await pop.locator('nav button', { hasText: t }).first().click(); await pop.waitForTimeout(t.includes('AI') || t.includes('Sponsor') ? 700 : 150);
   sizes.push(await pop.evaluate(() => { const b = document.body.getBoundingClientRect(); const n = document.querySelector('nav').getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)} tabs:${Math.round(n.height)}`; }));
-  if (t === 'Channels') await pop.screenshot({ path: '/home/claude/w/pop1.png', clip: { x: 0, y: 0, width: 390, height: 580 } });
-  if (t === 'Sponsor') await pop.screenshot({ path: '/home/claude/w/pop2.png', clip: { x: 0, y: 0, width: 390, height: 580 } });
+  if (t === 'Channels') await pop.screenshot({ path: '/tmp/pop1.png', clip: { x: 0, y: 0, width: 390, height: 580 } });
+  if (t === 'Sponsor') await pop.screenshot({ path: '/tmp/pop2.png', clip: { x: 0, y: 0, width: 390, height: 580 } });
 }
 ok('popup is the same size on every tab, tabs never rewrap', new Set(sizes).size === 1, [...new Set(sizes)].join(' | '));
 const autoplaySwitch = await pop.evaluate(() => [...document.querySelectorAll('.row label')].some((l) => l.textContent.includes("Don't autoplay videos")));

@@ -5,7 +5,7 @@
 // While a video is held this way, YouTube's thumbnail cover is kept visible until you press play.
 // A video counts as started by you only after a click or key press ON ITS OWN PAGE (the thumbnail you clicked to
 // open it doesn't count), like ImprovedTube's check of the page address.
-import { CHANNEL_ANY, CHANNEL_TAB, YT } from '../youtube/dom.js';
+import { CHANNEL_ANY, CHANNEL_TAB, YT, isVideoPage } from '../youtube/dom.js';
 
 let s = {};
 export function autoplaySettings(next) { s = next; }
@@ -23,7 +23,7 @@ document.addEventListener('play', (e) => {
   const player = v.closest('.html5-video-player');
   if (!player || player.classList.contains('ad-showing')) return;
   if (youStartedIt()) { player.removeAttribute(HELD); return; }
-  const onVideo = location.pathname === '/watch' && !/[?&]list=/.test(location.search); // not in playlists (as ImprovedTube)
+  const onVideo = isVideoPage() && !/[?&]list=/.test(location.search); // not in playlists (as ImprovedTube)
   const onChannelHome = CHANNEL_ANY.test(location.pathname) && !CHANNEL_TAB.test(location.pathname);
   if (!((s.player_autoplay_disable === true && onVideo) || (s.channel_trailer_autoplay === false && onChannelHome))) return;
   player.setAttribute(HELD, '');

@@ -8,6 +8,7 @@ import {
   segmentsFitVideo,
   sha256Hex,
 } from './core.js';
+import { openVideoId } from '../youtube/dom.js';
 
 // Sponsor Skip for the ImprovedTube personal build. Runs as a content script (isolated from YouTube's own code).
 
@@ -37,17 +38,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // ---- which video is playing ---------------------------------------------------
 
-function currentVideoId() {
-  if (location.pathname !== '/watch') return null;
-  return new URLSearchParams(location.search).get('v');
-}
-
 function mainVideo() {
   return document.querySelector('#movie_player video.html5-main-video, video.html5-main-video');
 }
 
 function reload(force = false) {
-  const id = currentVideoId();
+  const id = openVideoId();
   if (!force && id === videoId) return;
   videoId = id;
   segments = [];
@@ -108,7 +104,7 @@ function onTime(event) {
   if (!settings.enabled) return; // checked first: this runs four times a second on every video page
   const video = event.target;
   if (!(video instanceof HTMLVideoElement) || video !== mainVideo()) return;
-  if (currentVideoId() !== videoId) reload();
+  if (openVideoId() !== videoId) reload();
   if (!segments.length) return;
   if (document.querySelector('.html5-video-player.ad-showing')) return;
 
@@ -118,6 +114,7 @@ function onTime(event) {
   const seg = segmentAt(usable, video.currentTime);
 
   if (!seg || muted.by !== seg?.id) restoreMute();
+  if (handledMute !== seg?.id) handledMute = null; // you left that part: play it again and it is muted again
   if (!seg) {
     hideButton();
     return;
@@ -130,7 +127,7 @@ function onTime(event) {
   if (seg.action === 'auto') {
     hideButton();
     act(video, seg, true);
-  } else if (seg.action === 'button' && lastShownButtonFor !== seg.id) {
+  } else if (seg.action === 'button' && lastShownButtonFor !== seg.id && handledMute !== seg.id) { // (not again right after you pressed it)
     showButton(video, seg);
   }
 }

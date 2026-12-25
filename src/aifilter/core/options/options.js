@@ -13,6 +13,7 @@ import {
 } from '../rules.js';
 import { parseChannelHref } from '../youtube.js';
 import { hash53, SET_MAX } from '../fingerprint.js';
+import { SETS_MAX, TOO_MANY } from '../sets.js';
 import { analyzePasted, nameWords, suggest, suggestNames } from '../learn.js';
 import { topHits } from '../hits.js';
 
@@ -157,13 +158,20 @@ export function mountOptions(storage, doc = document) {
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-  let kwTimer = null;
+  // Each box is saved a moment after the last key, or at once when you leave it or the page closes (the popup closes as soon as you
+  // click outside it; what was typed just before that used to be lost)
+  const kwTimers = new Map(); // box -> its timer
+  const saveBox = (id) => {
+    if (!kwTimers.has(id)) return;
+    clearTimeout(kwTimers.get(id));
+    kwTimers.delete(id);
+    save({ [id]: lines($(id).value) });
+  };
   for (const id of ['customKeywords', 'ignoredKeywords', 'possibleKeywords', 'possibleNameWords']) {
-    $(id).addEventListener('input', () => {
-      clearTimeout(kwTimer);
-      kwTimer = setTimeout(() => save({ [id]: lines($(id).value) }), 400);
-    });
+    $(id).addEventListener('input', () => { clearTimeout(kwTimers.get(id)); kwTimers.set(id, setTimeout(() => saveBox(id), 400)); });
+    $(id).addEventListener('change', () => saveBox(id));
   }
+  doc.defaultView?.addEventListener('pagehide', () => { for (const id of [...kwTimers.keys()]) saveBox(id); });
 
   function channelForm(formId, inputId, listKey, otherKey) {
     $(formId).addEventListener('submit', (e) => {
@@ -214,7 +222,8 @@ export function mountOptions(storage, doc = document) {
     out.textContent = `${head} “${label}”: ${fmt(r.count)} channels` + (r.replaced ? ` (${fmt(r.added)} new, ${fmt(r.removed)} removed)` : '') + (r.truncated ? `. The list was cut off at ${fmt(SET_MAX)}` : '') + (skipped ? `; ${fmt(skipped)} lines not understood` : '') + '.';
   }
   // the browser gives extensions about 10 MB; a full one refuses the save and keeps what was there
-  const saveError = (e) => (/quota/i.test(String(e?.message)) ? 'Could not save that list: the extension storage (about 10 MB) is full. Remove an imported list first; nothing was changed.' : 'Could not save that list; nothing was changed.');
+  const saveError = (e) => (String(e?.message).includes(TOO_MANY) ? `You already have ${SETS_MAX} imported lists, the most there can be. Remove one first; nothing was changed.`
+    : /quota/i.test(String(e?.message)) ? 'Could not save that list: the extension storage (about 10 MB) is full. Remove an imported list first; nothing was changed.' : 'Could not save that list; nothing was changed.');
   async function downloadList(url) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 20000);
@@ -235,8 +244,10 @@ export function mountOptions(storage, doc = document) {
   $('aiImportFile').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    try { await importList(await file.text(), { id: 'f' + hash53(file.name).toString(36), label: file.name.replace(/\.[^.]*$/, '').slice(0, 80) || 'file', url: '' }); }
-    catch (err) { $('aiImportResult').textContent = /quota|full|save/i.test(String(err?.message)) ? saveError(err) : 'Could not read that file.'; }
+    let text = null;
+    try { text = await file.text(); } catch { $('aiImportResult').textContent = 'Could not read that file.'; }
+    try { if (text !== null) await importList(text, { id: 'f' + hash53(file.name).toString(36), label: file.name.replace(/\.[^.]*$/, '').slice(0, 80) || 'file', url: '' }); }
+    catch (err) { $('aiImportResult').textContent = saveError(err); }
     e.target.value = '';
   });
   async function importFromLink(url) {
@@ -306,8 +317,10 @@ export function mountOptions(storage, doc = document) {
   $('importFile').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); }
+    catch { alert('That file is not a valid AI Filter settings export.'); e.target.value = ''; return; }
     try {
-      const data = JSON.parse(await file.text());
       if (hasSets && data?.aiFilter2) await storage.setsOp({ op: 'restoreAll', data: data.aiFilter2 }); // new format
       else if (hasSets) await storage.setsOp({ op: 'restoreOld', settings: data?.aiFilterSettings || data }); // older format: the AI list becomes an imported list
       else await save({ op: 'replace', settings: sanitizeSettings(data) }); // import replaces everything on purpose
@@ -315,7 +328,7 @@ export function mountOptions(storage, doc = document) {
       await refreshSets();
       renderAll();
     } catch {
-      alert('That file is not a valid AI Filter settings export.');
+      alert('Could not save those settings (the extension storage may be full). Nothing was changed.');
     }
     e.target.value = '';
   });
@@ -340,7 +353,7 @@ export function mountOptions(storage, doc = document) {
   function matchingKeys(listKey) { // every entry the search shows, not only the first 400 drawn
     const search = searchOf(listKey);
     const q = (search && !search.hidden ? search.value : '').trim().toLowerCase();
-    return settings[listKey].filter((e) => !q || `${e.name} ${e.key} ${listKey === 'reviewChannels' ? e.why || '' : ''}`.toLowerCase().includes(q)).map((e) => e.key);
+    return settings[listKey].filter((e) => !q || `${e.name} ${e.key} ${e.why || ''}`.toLowerCase().includes(q)).map((e) => e.key);
   }
   function pickBox(listKey, key) {
     const box = el('input', { type: 'checkbox', class: 'pick', 'aria-label': 'Select' });
@@ -417,7 +430,7 @@ export function mountOptions(storage, doc = document) {
       shown = []; total = 0;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i];
-        if (!`${e.name} ${e.key}`.toLowerCase().includes(q)) continue;
+        if (!`${e.name} ${e.key} ${e.why || ''}`.toLowerCase().includes(q)) continue;
         total++;
         if (shown.length < 400) shown.push(e);
       }
@@ -433,8 +446,8 @@ export function mountOptions(storage, doc = document) {
           { title: entry.key },
           picked[listKey] ? pickBox(listKey, entry.key) : null,
           entry.name && entry.name.toLowerCase() !== label.toLowerCase()
-            ? el('span', {}, entry.name, el('small', {}, label))
-            : el('span', {}, label),
+            ? el('span', {}, entry.name, el('small', {}, label), entry.why ? el('small', {}, entry.why) : null)
+            : el('span', {}, label, entry.why ? el('small', {}, entry.why) : null),
           el(
             'button',
             {
@@ -462,7 +475,7 @@ export function mountOptions(storage, doc = document) {
     const shown = [...list].reverse().filter((e) => !q || `${e.name} ${e.key} ${e.why || ''}`.toLowerCase().includes(q)).slice(0, 400);
     if (!shown.length) root.append(el('li', { class: 'empty' }, 'No match.'));
     for (const e of shown) {
-      const ch = e.key.startsWith('@') ? { handle: e.key, name: e.name } : e.key.startsWith('name:') ? { name: e.name } : { id: e.key, name: e.name };
+      const ch = e.key.startsWith('@') ? { handle: e.key, id: e.id, name: e.name } : e.key.startsWith('name:') ? { name: e.name } : { id: e.key, name: e.name };
       root.append(el('li', { title: e.key },
         picked.reviewChannels ? pickBox('reviewChannels', e.key) : null,
         el('span', {}, e.name, el('small', {}, e.why || e.key)),
@@ -591,7 +604,7 @@ export function mountOptions(storage, doc = document) {
     for (const box of doc.querySelectorAll('[data-pack]')) box.checked = !!settings.packs[box.dataset.pack];
     // Don't clobber a textarea the user is typing in.
     for (const id of ['customKeywords', 'ignoredKeywords', 'possibleKeywords', 'possibleNameWords']) {
-      if (doc.activeElement !== $(id)) $(id).value = settings[id].join('\n');
+      if (doc.activeElement !== $(id) && !kwTimers.has(id)) $(id).value = settings[id].join('\n'); // (not one that is still to be saved)
     }
     renderDynamic();
   }

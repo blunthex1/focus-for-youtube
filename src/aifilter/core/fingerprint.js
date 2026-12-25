@@ -4,7 +4,8 @@
 //
 // What is stored per channel (same matching rules as the readable lists, see channelInList in rules.js):
 //   keys      the entry's key ("@handle", "UC…" id, or "name:<display name>")
-//   namesAll  its display name squashed to letters and digits (a card that shows only a name matches these)
+//   namesAll  its display name squashed to letters and digits (a card that shows only a name matches these), and the ID of a
+//             channel known by its @name and its ID (kept apart from the keys, so a channel is counted once)
 //   namesOnly the same, only for entries saved without a handle or id (those match by name on any card)
 // A 53-bit fingerprint is wrong about one lookup in 10^11 at 100,000 entries, which is why exact sets are used and
 // not an approximate (Bloom) filter: an exact set can also drop a single channel.
@@ -41,7 +42,7 @@ function entryHashes(entry) {
   const key = String(entry.key);
   const nameOnly = key.startsWith('name:');
   const sq = squashName(entry.name || (nameOnly ? key.slice(5) : ''));
-  return { key: hash53(key), all: sq ? hash53('a:' + sq) : null, only: nameOnly && sq ? hash53('o:' + sq) : null };
+  return { key: hash53(key), all: sq ? hash53('a:' + sq) : null, only: nameOnly && sq ? hash53('o:' + sq) : null, id: entry.id ? hash53('i:' + entry.id) : null };
 }
 
 /** Build a set from [{ key, name }] entries (as made by channelEntry). */
@@ -52,6 +53,7 @@ export function buildSet(entries) {
     const h = entryHashes(e);
     keys.push(h.key);
     if (h.all !== null) all.push(h.all);
+    if (h.id !== null) all.push(h.id);
     if (h.only !== null) only.push(h.only);
   }
   return { keys: sortedUnique(keys), namesAll: sortedUnique(all), namesOnly: sortedUnique(only) };
@@ -74,6 +76,7 @@ export function setHas(set, channel) {
   const keys = channelKeys(channel);
   if (!keys.size) return false;
   for (const k of keys) if (has(set.keys, hash53(k))) return true;
+  if (channel.id && has(set.namesAll, hash53('i:' + channel.id))) return true;
   const sq = channel.name ? squashName(channel.name) : '';
   if (!sq) return false;
   if (has(set.namesOnly, hash53('o:' + sq))) return true;
@@ -96,7 +99,7 @@ export function setWithout(set, channel) {
   const sq = channel.name ? squashName(channel.name) : '';
   const out = {
     keys: dropFrom(set.keys, keyHashes),
-    namesAll: sq ? dropFrom(set.namesAll, [hash53('a:' + sq)]) : set.namesAll,
+    namesAll: dropFrom(set.namesAll, [...(sq ? [hash53('a:' + sq)] : []), ...(channel.id ? [hash53('i:' + channel.id)] : [])]),
     namesOnly: sq ? dropFrom(set.namesOnly, [hash53('o:' + sq)]) : set.namesOnly,
   };
   return { set: out, removed: true };

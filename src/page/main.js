@@ -1,16 +1,20 @@
 // Runs in YouTube's own page context (MAIN world, loaded by the manifest: no <script> tags, no web-accessible files).
 // Only for things that need YouTube's player or page internals. Never touches extension APIs: settings arrive as
 // JSON from early.js (CustomEvent 'it-settings').
-import { YT, isTheater } from '../youtube/dom.js';
+import { YT, isTheater, isVideoPage, openVideoId } from '../youtube/dom.js';
 import { enhancements } from './enhance.js';
-import { setQuality, subtitles, upNextAutoplay, wantedQuality } from './player.js';
+import { subtitles, syncQuality, upNextAutoplay } from './player.js';
 import { disableAutoDubbing } from './dubbing.js';
 import { playlistSettings } from './playlist.js';
 import { autoplaySettings } from './autoplay.js';
 import { mouseTrace } from './mousetrace.js';
+import { videoInfo } from './videoinfo.js';
+
+videoInfo();
 
 let settings = {};
 let lastVideo = null;
+let away = false; // another page (home, a channel...) was opened since that video
 
 // Run one feature; if it fails, report it and carry on, so one feature's error can't stop the others
 // (a blocked Reverse button once stopped theater mode, quality and subtitles from running at all).
@@ -32,6 +36,9 @@ document.addEventListener('it-settings', (e) => {
   let next;
   try { next = JSON.parse(e.detail); } catch { return; }
   const first = !Object.keys(settings).length;
+  const changed = (...keys) => keys.some((k) => (settings[k] ?? null) !== (next[k] ?? null));
+  const captions = changed('player_subtitles'), upNext = changed('up_next_autoplay'), dubbing = changed('disable_auto_dubbing');
+  const switches = changed('stable_volume', 'voice_boost', 'ambient_lighting', 'player_hide_annotations');
   settings = next;
   guard('mouse trace', () => mouseTrace(settings));
   guard('autoplay', () => autoplaySettings(settings));
@@ -44,7 +51,13 @@ document.addEventListener('it-settings', (e) => {
   if (!first) {
     guard('quality', applyQuality);
     // a changed menu switch (Stable volume, Voice boost, Ambient mode, Annotations) applies to the video that's open
-    guard('audio enhancements', () => { const p = document.querySelector(YT.player); if (p) { delete p.dataset.itEnh; enhancements(p, settings); } });
+    if (switches) guard('audio enhancements', () => enhancements(document.querySelector(YT.player), settings, true));
+    // and so do these (they used to wait for the next video)
+    if (upNext) guard('up next autoplay', () => upNextAutoplay(settings));
+    if ((captions || dubbing) && isVideoPage()) whenPlayerReady((player) => {
+      if (captions) guard('subtitles', () => subtitles(player, settings, true));
+      if (dubbing) guard('auto-dubbing', () => disableAutoDubbing(player, settings));
+    });
   }
 });
 // fit_recheck: with Fit to window in theater mode the video should be as tall as its container. It was seen stuck at
@@ -53,7 +66,7 @@ document.addEventListener('it-settings', (e) => {
 let fitTimer = null;
 function watchFitSize() {
   clearInterval(fitTimer);
-  if (settings.fit_recheck !== true || settings.player_size !== 'fit_to_window' || location.pathname !== '/watch') return;
+  if (settings.fit_recheck !== true || settings.player_size !== 'fit_to_window' || !isVideoPage()) return;
   let n = 0, lastNudge = 0;
   fitTimer = setInterval(() => {
     if (++n > 200) return clearInterval(fitTimer);
@@ -73,7 +86,7 @@ let rescueTimer = null;
 function watchForBlankVideo() {
   clearInterval(rescueTimer);
   document.documentElement.removeAttribute('it-video-rescue');
-  if (location.pathname !== '/watch') return;
+  if (!isVideoPage()) return;
   let n = 0;
   rescueTimer = setInterval(() => {
     const p = document.querySelector(YT.player), v = document.querySelector(YT.playerVideo);
@@ -89,15 +102,21 @@ function watchForBlankVideo() {
 document.dispatchEvent(new CustomEvent('it-settings-request')); // early.js may have sent them before we started
 
 // ---- on each video ------------------------------------------------------------------------------------------
-// YouTube's player API appears a moment after the player element; wait for it (up to ~5 s).
-function whenPlayerReady(cb, tries = 0) {
+// YouTube's player API appears a moment after the player element; wait for it (up to ~30 s: on a slow connection the 5 s it
+// used to be weren't enough, and the video got none of the settings), unless another video is opened meanwhile.
+function whenPlayerReady(cb, id = openVideoId(), tries = 0) {
+  if (openVideoId() !== id) return;
   const player = document.querySelector(YT.player);
   if (player && typeof player.getAvailableQualityLevels === 'function') return cb(player);
-  if (tries < 50) setTimeout(() => whenPlayerReady(cb, tries + 1), 100);
+  if (tries < 300) setTimeout(() => whenPlayerReady(cb, id, tries + 1), 100);
 }
 function onNewVideo() {
-  if (location.pathname !== '/watch' || !Object.keys(settings).length) return;
-  if (lastVideo === location.href) return;
+  if (!isVideoPage()) { away = true; return; }
+  if (!Object.keys(settings).length) return;
+  // The same video again: nothing to do, unless you left it and it starts anew (in the mini player it just goes on).
+  const again = lastVideo === location.href && (!away || !!document.querySelector(YT.miniplayerOpen));
+  away = false;
+  if (again) return;
   lastVideo = location.href;
   whenPlayerReady((player) => {
     delete player.dataset.itQuality;
@@ -105,13 +124,13 @@ function onNewVideo() {
     guard('subtitles', () => subtitles(player, settings));
     guard('auto-dubbing', () => disableAutoDubbing(player, settings));
     guard('up next autoplay', () => upNextAutoplay(settings));
-    guard('audio enhancements', () => enhancements(player, settings));
+    guard('audio enhancements', () => enhancements(player, settings, true));
     guard('player size', resizeSignal);
   });
 }
 function applyQuality() {
   const player = document.querySelector(YT.player);
-  if (player) setQuality(player, wantedQuality(settings));
+  if (player) syncQuality(player, settings);
 }
 document.addEventListener(YT.navigateFinish, () => { guard('blank video watch', watchForBlankVideo); guard('fit recheck', watchFitSize); guard('new video', onNewVideo); guard('theater mode', forcedTheaterFallback); });
 // quality: YouTube can reset it when the video's data loads, and it depends on fullscreen and focus
@@ -130,12 +149,12 @@ document.addEventListener('visibilitychange', () => guard('quality', applyQualit
 // click can do nothing. If it didn't take, click again after a short wait.
 let theaterWait = null;
 function forcedTheaterFallback() {
-  if (settings.forced_theater_mode !== true || location.pathname !== '/watch') return;
+  if (settings.forced_theater_mode !== true || !isVideoPage()) return;
   if (theaterWait) return; // already on it
   const started = Date.now();
   let lastClick = 0;
   const step = () => {
-    if (settings.forced_theater_mode !== true || location.pathname !== '/watch' || Date.now() - started > 30000) return stop();
+    if (settings.forced_theater_mode !== true || !isVideoPage() || Date.now() - started > 30000) return stop();
     const flexy = document.querySelector(YT.watchFlexy);
     if (flexy && isTheater(flexy)) { resizeSignal(); return stop(); }
     const button = document.querySelector(YT.theaterButton);

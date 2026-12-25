@@ -244,6 +244,8 @@
 /* "Possibly AI": a small badge in the channel-name line, with two small choices */
 .aif-possible { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; line-height: 17px; font-weight: 500; background: rgba(255, 170, 0, 0.18); color: #ffb300; white-space: nowrap; vertical-align: middle; }
 .aif-possible button { all: unset; cursor: pointer; padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 15px; background: rgba(255, 255, 255, 0.14); color: inherit; }
+/* the badge has its own block choices, so the round hover button would only cover them */
+[data-aif-hb]:has(.aif-possible) .aif-hoverblock { display: none; }
 .aif-possible button:hover { background: #c00; color: #fff; }
 
 /* Undo box after a block / allow you made by hand */

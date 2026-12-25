@@ -25,7 +25,8 @@ for (const [label, dist] of dirs) {
   const timeTab = async (name) => {
     const t0 = Date.now();
     await pg.click(`#tabs button:text-is("${name}")`);
-    const frame = pg.frames().find((f) => f.url().includes('aifilter.html') && (name.includes('Lists') ? f.url().includes('view=lists') : !f.url().includes('view=lists')));
+    const find = () => pg.frames().find((f) => f.url().includes('aifilter.html') && (name.includes('Lists') ? f.url().includes('view=lists') : !f.url().includes('view=lists')));
+    let frame = find(); for (let i = 0; i < 40 && !frame; i++) { await pg.waitForTimeout(50); frame = find(); } // its page starts loading a moment after the click
     if (!frame) return null;
     await frame.waitForFunction(() => document.querySelector('#saved') && document.body.scrollHeight > 300, null, { timeout: 20000 }).catch(() => {});
     await frame.waitForTimeout(100);

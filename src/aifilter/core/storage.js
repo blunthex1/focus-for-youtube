@@ -68,6 +68,7 @@ function applyOpInner(current, op) {
         if (have.has(e.key)) continue;
         // AI and review entries carry a time (the archive counts from it); only review entries carry a reason
         const entry = { key: e.key, name: e.name };
+        if (e.id) entry.id = e.id;
         if (op.to === 'aiChannels') entry.at = now;
         else if (op.to === 'reviewChannels') { entry.at = e.at || now; if (e.why) entry.why = e.why; }
         added.push(entry);

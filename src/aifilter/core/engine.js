@@ -7,7 +7,9 @@
 
 import {
   REVIEW_MAX,
+  cardInList,
   channelInList,
+  squashName,
   compileRules,
   evaluate,
   sameSettings,
@@ -53,6 +55,11 @@ function guard(fn) {
   };
 }
 
+// how long a channel header or a label must stay unchanged before it counts
+const STEADY_MS = 1500;
+// how many different softer signals (video titles, or the channel name) put a channel on the review list
+const REVIEW_AFTER = 5;
+
 export function createFilter({ storage, doc = document, win = window, debounceMs = 120 }) {
   let settings = null;
   let compiled = null;
@@ -94,7 +101,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
     scheduleScan(0, true);
   }
 
-  const inAiList = (ch) => channelInList(ch, settings.aiChannels) || !!(matcher && matcher(ch));
+  const inAiList = (ch) => cardInList(ch, settings.aiChannels) || !!(matcher && (matcher(ch) || (ch.first && matcher({ name: ch.first }))));
   async function reloadSets() {
     try { matcher = makeMatcher(await storage.loadSets?.()); } catch { matcher = null; }
     version++;
@@ -113,7 +120,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
 
   const actions = {
     blockChannel: (channel) => update({ op: 'add', list: 'blockedChannels', channel }),
-    blockAiChannel: (channel) => update({ op: 'add', list: 'aiChannels', channel }),
+    blockAiChannel: (channel, why) => update({ op: 'add', list: 'aiChannels', channel, why }),
     reviewChannel: (channel, why) => update({ op: 'add', list: 'reviewChannels', channel, why }),
     allowChannel: (channel) => update({ op: 'add', list: 'allowedChannels', channel }),
     unblockChannel: (channel) => update({ op: 'removeAll', channel }),
@@ -155,7 +162,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
   }
   const userActions = {
     blockChannel: (c) => withUndo(`Blocked ${label(c)}.`, 'blockedChannels', () => actions.blockChannel(c), c),
-    blockAiChannel: (c) => withUndo(`Blocked ${label(c)} as AI.`, 'aiChannels', () => actions.blockAiChannel(c), c),
+    blockAiChannel: (c, why) => withUndo(`Blocked ${label(c)} as AI.`, 'aiChannels', () => actions.blockAiChannel(c, why), c),
     allowChannel: (c) => withUndo(`Always allowing ${label(c)}.`, 'allowedChannels', () => actions.allowChannel(c), c),
     unallowChannel: (c) => withUndo(`Removed ${label(c)} from the allowed list.`, null, () => actions.unallowChannel(c), c),
     unblockChannel: async (c) => {
@@ -234,7 +241,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
       if (b.classList.contains('aif-confirm')) {
         win.clearTimeout(timer);
         const act = ev.target.closest?.('[data-act]')?.getAttribute('data-act');
-        if (act === 'ai') userActions.blockAiChannel(channel); else userActions.blockChannel(channel);
+        if (act === 'ai') userActions.blockAiChannel(channel, cls === 'aif-hoverblock' ? 'you: ⛔ button on a video' : 'you: button on a hidden video'); else userActions.blockChannel(channel);
         return;
       }
       b.classList.add('aif-confirm');
@@ -250,7 +257,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
       if (Date.now() - (hoverMiss.get(card) || 0) < 2000) { card = card.parentElement?.closest(CARD_SELECTOR); continue; }
       // not scanned yet (or scanned before the settings arrived): read the channel now, so the button never depends on timing
       const ch = extractCard(card, null).channel;
-      if (ch && !channelInList(ch, settings.allowedChannels) && !(settings.blockedEnabled && channelInList(ch, settings.blockedChannels)) && !(settings.enabled && inAiList(ch))) { hoverChannel.set(card, ch); break; }
+      if (ch && !cardInList(ch, settings.allowedChannels) && !(settings.blockedEnabled && cardInList(ch, settings.blockedChannels)) && !(settings.enabled && inAiList(ch))) { hoverChannel.set(card, ch); break; }
       hoverMiss.set(card, Date.now());
       card = card.parentElement?.closest(CARD_SELECTOR);
     }
@@ -268,19 +275,21 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
     else { card.setAttribute('data-aif-hb-host', ''); b.classList.add('aif-hoverblock-corner'); card.append(b); }
   }, true);
 
-  // ---- "Possibly AI": a small badge, and a channel that shows two different softer signals goes to the review list ----
+  // ---- "Possibly AI": a small badge, and a channel that shows several different softer signals goes to the review list ----
 
   const chanId = (ch) => String(ch.handle || ch.id || ch.name || '').toLowerCase();
-  function noteWeak(ch, verdict, videoId) {
+  function noteWeak(ch, verdict, videoId, title) {
     if (!verdict.weak || !chanId(ch)) return;
     const id = chanId(ch);
     if (reviewDone.has(id) || channelInList(ch, settings.reviewChannels) || settings.reviewChannels.length >= REVIEW_MAX) return;
-    const seen = weakSeen.get(id) || new Set();
-    seen.add(verdict.weak === 'name' ? 'name' : 'title:' + (videoId || verdict.reason));
+    const seen = weakSeen.get(id) || new Map(); // signal -> what to show for it
+    if (verdict.weak === 'name') seen.set('name', 'channel name');
+    else seen.set('title:' + (videoId || title), `“${verdict.hit}” in “${String(title || '').slice(0, 45)}”`);
     weakSeen.set(id, seen);
-    if (seen.size >= 2) {
+    if (seen.size >= REVIEW_AFTER) {
       reviewDone.add(id);
-      actions.reviewChannel(ch, seen.has('name') ? 'channel name and a softer title' : `${seen.size} softer titles`);
+      const titles = [...seen].filter(([k]) => k !== 'name').map(([, v]) => v);
+      actions.reviewChannel(ch, `${seen.has('name') ? 'channel name and ' : ''}${titles.length} softer titles: ${titles.join('; ')}`);
     }
   }
   function addPossibleBadge(card, ch, verdict) {
@@ -294,24 +303,66 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
     };
     const badge = h(doc, 'span', { class: 'aif-possible', title: verdict.reason || 'Possibly AI' },
       'Possibly AI',
-      btn('AI', 'Block this channel as AI', () => userActions.blockAiChannel(ch)),
+      btn('AI', 'Block this channel as AI', () => userActions.blockAiChannel(ch, 'you: “Possibly AI” badge')),
+      btn('Block', 'Block this channel (not as AI)', () => userActions.blockChannel(ch)),
       btn('OK', 'Always allow this channel', () => userActions.allowChannel(ch)));
     const host = card.querySelector('ytd-channel-name') || card.querySelectorAll(METADATA_ROW_SELECTOR)[0] || card;
     host.append(badge);
   }
+  // ---- is the page text really about what is open? -----------------------------
+  // YouTube swaps one video for the next piece by piece, so for a moment a new channel name can sit above the old
+  // description. Nothing is added by itself until the page is known to match.
+  let askedFor = '', asks = 0, askTimer = 0;
+  function askAgain(key) {
+    if (askedFor !== key) { askedFor = key; asks = 0; }
+    if (askTimer || asks >= 10) return;
+    asks++;
+    askTimer = win.setTimeout(() => { askTimer = 0; scheduleScan(0); }, 800);
+  }
+  // The open video's own data from the player (page/videoinfo.js), only when it is for this address and this channel.
+  function playerVideo(ctx) {
+    doc.dispatchEvent(new win.CustomEvent('aif-video-ask'));
+    let info = null;
+    try { info = JSON.parse(doc.documentElement.getAttribute('data-aif-video')); } catch {}
+    const ch = ctx.channel;
+    const same = info && info.videoId === ctx.videoId && ch &&
+      ((ch.id && ch.id === info.channelId) || (squashName(ch.name) && squashName(ch.name) === squashName(info.author)));
+    if (!same) { askAgain('w:' + ctx.videoId); return null; }
+    return info;
+  }
+  // Channel page: the header must show the @name from the address, and stay the same for a moment.
+  let steady = { key: '', since: 0 };
+  function steadyFor(key) {
+    const now = Date.now();
+    if (steady.key !== key) steady = { key, since: now };
+    if (now - steady.since >= STEADY_MS) return true;
+    win.setTimeout(() => scheduleScan(0), STEADY_MS - (now - steady.since) + 20);
+    return false;
+  }
+  function channelPageText(ctx) {
+    const handle = ctx.channel.handle;
+    if (handle && !ctx.header.toLowerCase().includes(handle.toLowerCase())) return null;
+    return steadyFor('c:' + chanId(ctx.channel) + ':' + ctx.description) ? ctx.description : null;
+  }
+
   // Opt-in: read the description and hashtags of the video you opened, or the description of the channel page you opened.
   // Strong keywords add the channel to "AI channels (yours)"; softer ones put it on the review list.
   function scanPageText(ctx) {
-    const on = (ctx.type === 'watch' && settings.scanWatchPage) || (ctx.type === 'channel' && settings.scanChannelPage);
-    if (!on || !settings.enabled || !ctx.channel || !ctx.description) return;
+    const watch = ctx.type === 'watch';
+    const on = (watch && settings.scanWatchPage) || (ctx.type === 'channel' && settings.scanChannelPage);
+    if (!on || !settings.enabled || !ctx.channel) return;
     const id = ctx.type + ':' + chanId(ctx.channel);
     if (!chanId(ctx.channel) || reviewDone.has(id)) return;
     if (channelInList(ctx.channel, settings.allowedChannels) || channelInList(ctx.channel, settings.blockedChannels) || inAiList(ctx.channel)) return;
+    const info = watch ? playerVideo(ctx) : null;
+    const description = watch ? info?.description : ctx.description && channelPageText(ctx);
+    if (!description) return;
     reviewDone.add(id);
-    const strong = compiled.matchText(ctx.description);
-    if (strong) { actions.blockAiChannel(ctx.channel); return; }
-    const weak = settings.possible && compiled.matchWeak ? compiled.matchWeak(ctx.description) : null;
-    if (weak && !channelInList(ctx.channel, settings.reviewChannels) && settings.reviewChannels.length < REVIEW_MAX) actions.reviewChannel(ctx.channel, `${ctx.type === 'watch' ? 'description' : 'channel page'} has “${weak}”`);
+    const where = watch ? 'description' : 'channel page';
+    const strong = compiled.matchText(description);
+    if (strong) { actions.blockAiChannel(ctx.channel, `${where} had “${strong}”${watch ? ` (video: ${info.title})` : ''}`); return; }
+    const weak = settings.possible && compiled.matchWeak ? compiled.matchWeak(description) : null;
+    if (weak && !channelInList(ctx.channel, settings.reviewChannels) && settings.reviewChannels.length < REVIEW_MAX) actions.reviewChannel(ctx.channel, `${where} has “${weak}”`);
   }
 
   // ---- learned words (opt-in): counts only, sent to the background in small batches ----
@@ -405,11 +456,11 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
     countHit(meta, verdict);
     if (!verdict.blocked && verdict.kind === 'possible' && ch) {
       addPossibleBadge(card, ch, verdict);
-      noteWeak(ch, verdict, meta.videoId);
+      noteWeak(ch, verdict, meta.videoId, meta.title);
     }
     // The Block channel button is only created when the pointer reaches the card (see 'mouseover' below), not for
     // every card on the page.
-    if (!verdict.blocked && settings.hoverBlock && ch && !channelInList(ch, settings.allowedChannels)) hoverChannel.set(card, ch);
+    if (!verdict.blocked && settings.hoverBlock && ch && !cardInList(ch, settings.allowedChannels)) hoverChannel.set(card, ch);
     else hoverChannel.delete(card);
     cardState.set(card, { sig, target, blocked: verdict.blocked, counted, plain, key });
   }
@@ -466,7 +517,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
           if (isArmed()) {
             armed.key = null;
             win.clearTimeout(armed.timer);
-            if (asAi) userActions.blockAiChannel(channel); else userActions.blockChannel(channel);
+            if (asAi) userActions.blockAiChannel(channel, 'you: AI Filter bar button'); else userActions.blockChannel(channel);
             return;
           }
           armed.key = armKey;
@@ -543,10 +594,15 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
       !channelInList(ctx.channel, settings.allowedChannels) &&
       !channelInList(ctx.channel, settings.blockedChannels) &&
       !inAiList(ctx.channel) &&
+      ctx.labeled &&
       !autoBlocked.has(ctx.videoId)
     ) {
-      autoBlocked.add(ctx.videoId);
-      actions.blockAiChannel(ctx.channel);
+      // the label is only on the page, so also wait for it to stay put once the player agrees on the video
+      const info = playerVideo(ctx);
+      if (info && steadyFor('l:' + ctx.videoId)) {
+        autoBlocked.add(ctx.videoId);
+        actions.blockAiChannel(ctx.channel, `YouTube “altered or synthetic” label (video: ${info.title})`);
+      }
     }
     scanPageText(ctx);
     renderBar(ctx);
@@ -717,6 +773,7 @@ export function createFilter({ storage, doc = document, win = window, debounceMs
       if (timer) win.clearTimeout(timer);
       if (learnTimer) { win.clearTimeout(learnTimer); learnTimer = null; }
       if (hitTimer) { win.clearTimeout(hitTimer); hitTimer = null; }
+      if (askTimer) { win.clearTimeout(askTimer); askTimer = 0; }
     },
     scanNow: scan,
     getStats() {

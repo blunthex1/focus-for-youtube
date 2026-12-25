@@ -25,7 +25,7 @@ function addPane(title, content, onShow) {
   const tab = el('button', { textContent: title, role: 'tab' });
   tab.setAttribute('aria-controls', id);
   const pane = el('section', { id, className: 'pane', hidden: true }, content);
-  tab.addEventListener('click', () => select(panes.indexOf(entry)));
+  tab.addEventListener('click', () => { clearSearch(); select(panes.indexOf(entry)); });
   const entry = { tab, pane, title, onShow };
   panes.push(entry);
   $('#tabs').append(tab); $('#panes').append(pane);
@@ -64,6 +64,23 @@ function renderItem(item, s) {
   return el('div', { className: 'row' }, el('label', { htmlFor: id, textContent: item.label }), control);
 }
 
+// a dot on every setting that is switched on / changed (everything starts off), kept up to date as settings change
+const rowsByKey = new Map();
+function markRow(key, v) { const r = rowsByKey.get(key); if (r) r.classList.toggle('chg', v !== null && v !== undefined && v !== ''); }
+chrome.storage.onChanged.addListener((ch, area) => { if (area !== 'local') return; for (const k of Object.keys(ch)) markRow(k, ch[k].newValue); });
+// search: while something is typed, matching settings from every tab show together (what doesn't match has the class "found", which
+// hides it). Clicking a tab ends the search: the tab used to open with everything still hidden.
+function clearSearch() {
+  $('#q').value = '';
+  for (const e of document.querySelectorAll('.found')) e.classList.remove('found');
+}
+function runSearch() {
+  const q = $('#q').value.trim().toLowerCase();
+  if (!q) { clearSearch(); let i = 0; try { i = Number(sessionStorage.getItem('tab')) || 0; } catch {} select(Math.min(i, panes.length - 1)); return; }
+  panes.forEach((p) => { p.tab.setAttribute('aria-selected', 'false'); let n = 0; for (const r of p.pane.querySelectorAll('.row')) { const hit = r.textContent.toLowerCase().includes(q); r.classList.toggle('found', !hit); if (hit) n++; } for (const h of p.pane.querySelectorAll('.group-title, iframe')) h.classList.add('found'); p.pane.hidden = n === 0; });
+}
+$('#q').addEventListener('input', runSearch);
+
 function renderSettings(stored) {
   const s = sanitize(stored);
   for (const section of SECTIONS) {
@@ -71,7 +88,8 @@ function renderSettings(stored) {
     const rows = section.items.flatMap((item) => {
       const heading = item.group && item.group !== lastGroup ? [el('h3', { className: 'group-title', textContent: item.group })] : [];
       if (item.group) lastGroup = item.group;
-      return [...heading, renderItem(item, s)];
+      const row = renderItem(item, s); rowsByKey.set(item.key, row); markRow(item.key, stored[item.key]);
+      return [...heading, row];
     });
     // the list of channels you blocked sits with the other channel settings (loaded when the tab is first opened)
     let blocked = null;
@@ -230,19 +248,26 @@ function backupPane(stored) {
       if (clean[k] === null) remove.push(k); else set[k] = clean[k];
     }
     if (data.sponsorSkipSettings && typeof data.sponsorSkipSettings === 'object') set.sponsorSkipSettings = sanitizeSponsor(data.sponsorSkipSettings);
-    if (remove.length) await chrome.storage.local.remove(remove);
-    await chrome.storage.local.set(set);
-    // the AI Filter's settings go through its save queue (background), like every other AI Filter change
+    // the AI Filter's settings go through its save queue (background), like every other AI Filter change. They come first: they are the
+    // part that can be too big for the extension's storage, and then nothing has been changed yet.
     let aiNote = '';
     const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
-    if (isObj(data.aiFilter2)) {
-      await chrome.runtime.sendMessage({ type: 'aif:sets', op: { op: 'restoreAll', data: data.aiFilter2 } });
-      aiNote = data.aiFilter2.learn ? ' (new format, with learned words)' : ' (new format)';
-    } else if (isObj(data.aiFilterSettings)) {
-      await chrome.runtime.sendMessage({ type: 'aif:sets', op: { op: 'restoreOld', settings: data.aiFilterSettings } });
-      aiNote = ' (older format: the AI list was converted to an imported list)';
-    }
     const hasAi = isObj(data.aiFilter2) || isObj(data.aiFilterSettings);
+    let done = 'Nothing was changed.';
+    try {
+      if (hasAi) {
+        const op = isObj(data.aiFilter2) ? { op: 'restoreAll', data: data.aiFilter2 } : { op: 'restoreOld', settings: data.aiFilterSettings };
+        const res = await chrome.runtime.sendMessage({ type: 'aif:sets', op });
+        if (!res?.ok) throw new Error(res?.error || 'no answer');
+        aiNote = op.op === 'restoreOld' ? ' (older format: the AI list was converted to an imported list)' : data.aiFilter2.learn ? ' (new format, with learned words)' : ' (new format)';
+        done = 'Only the AI Filter part was imported.';
+      }
+      if (remove.length) await chrome.storage.local.remove(remove);
+      await chrome.storage.local.set(set);
+    } catch (e) {
+      msg.textContent = `Could not save that backup${/quota/i.test(e?.message) ? ": the extension's storage (about 10 MB) is full" : ''}. ${done}`;
+      return;
+    }
     const ignored = Object.keys(data).filter((k) => k !== MARKER && !(k in SETTINGS) && !EXTRA.includes(k)).length;
     msg.textContent = `Imported ${Object.keys(set).length + remove.length + (hasAi ? 1 : 0)} settings${aiNote}` + (ignored ? `; ${ignored} not used by this extension were skipped.` : '.');
     setTimeout(() => location.reload(), 1200);

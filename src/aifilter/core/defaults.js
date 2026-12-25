@@ -168,7 +168,7 @@ export const KEYWORD_PACKS = {
 };
 
 // Softer signals for "Possibly AI" (never block on their own): wording typical of mass-produced videos, and channel
-// name endings typical of mass-produced channels. One of these shows a small badge; a channel that shows two
+// name endings typical of mass-produced channels. One of these shows a small badge; a channel that shows five
 // different signals goes to your review list. They are guesses, so "Never match these built-in keywords" applies too.
 export const WEAK_KEYWORDS = [
   'you wont believe', "you won't believe", 'heartwarming', 'heart touching', 'emotional story', 'true story', 'real story',
@@ -213,7 +213,7 @@ export const DEFAULT_SETTINGS = {
   // Channels you block as AI stay in a readable list this many days, then move to a compact archive that still blocks
   // them but can't be browsed (0 = keep them readable forever).
   archiveDays: 30,
-  // "Possibly AI": a small badge on videos with softer signals, and a review list of channels that show two of them.
+  // "Possibly AI": a small badge on videos with softer signals, and a review list of channels that show five of them.
   possible: false,
   possibleKeywords: [], // your own softer keywords
   // Read the description and hashtags of the video you open / the description of the channel page you open.

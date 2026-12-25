@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.9.5 - Bug fixes after a full review (same version number)
+
+- Fixed: with a background or fullscreen quality set, the video could stay at that low quality after you came back. The normal quality now returns every time, also when no normal quality is chosen.
+- Fixed: settings switched on while a video is open (autoplay, subtitles, quality) now apply to that video, and switching one off leaves your own choice alone. They also apply when the same video is opened again, when the player appears late, and on /live/ addresses.
+- Fixed: "Hide annotations" and similar menu settings took the keyboard away while you typed in the search box or a comment. They now wait until you are done, and long ads no longer use up their tries.
+- Fixed: channel names. "Simon & Garfunkel", "Rhett and Link" and "Tyler, The Creator" are one channel each; only videos YouTube marks as made by several channels are split.
+- Fixed: a channel blocked from its /channel/UC... page is now also blocked on cards that link to its @name. (Channels blocked that way earlier have to be blocked again.)
+- Fixed: "Channels open on" changed links to other pages of a channel and kept the previous channel's address on links YouTube reuses. Changing the setting now updates the open page.
+- Fixed: day of the week could be that of the previous video, and stayed after switching the setting off.
+- Fixed: the AI Filter judged a new video by the date of the first video opened in the tab.
+- Fixed: segments that mute were not muted the second time, and their button came back right after you pressed it.
+- Fixed: after a muted or paused start, auto volume took many seconds longer than usual to reach the right level.
+- Fixed: switching the dark theme off left YouTube's own dark setting on.
+- Fixed: a keyword typed just before the popup closed was lost, and so was one typed in one box just before typing in another.
+- Fixed: importing a backup that does not fit deleted the lists you had and still said "Imported". Nothing is deleted now unless the new data is saved, and the message says what happened.
+- Fixed: a 21st imported list was saved but never used. It is now refused with a message.
+- Fixed: clicking a tab while searching showed an empty tab, and settings in the AI Filter and Sponsor tabs were hard to find.
+- Tests: review-player, review-page and review-lists cover the above; the day-of-week test no longer depends on the computer's time zone.
+
+## 1.9.5 - Card-style settings page, "Top news" shelf switch
+
+- Fixed: the two description scans could add the wrong channel to the AI list, by reading the previous video's description under the new channel's name. The watch page now reads the player's data for the video that is open; channel pages wait until the header matches the address.
+- AI-list entries now show how they were added.
+- Fixed: short upload ages ("6y ago", "3mo ago") were not read, so the "before 2022" cut-off did not work on them.
+- The "Possibly AI" badge has a Block choice (personal list) beside AI and OK, and the round block button no longer covers it.
+- A channel now needs five softer signals (was two) to go on the review list, and the entry shows the matched words and titles.
+- Auto-block by label (off by default) now needs the "altered or synthetic" wording.
+- New look for the settings page and the toolbar popup (same as Leveler for Kick and Twitch): a search box that looks through every tab, a pill tab bar, one card per setting, and a dot on every setting that is switched on.
+- New switch in Hide: "Top news" shelf on the home page. The shelf is found by its heading (Top news, Breaking news, Latest news, Top stories) like the Free movies shelf, so it needs the heading to say that.
+
 ## 1.9.4 - Channel names no longer include views, upload age or badges
 
 - Fixed: a channel could be blocked under a wrong name such as "Fundraiser", "and Animated Subtitles" or "Name 1.6M 7h ago", because the name row's text was read as one run-together string.

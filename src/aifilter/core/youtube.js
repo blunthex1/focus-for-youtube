@@ -88,13 +88,13 @@ export function parseChannelHref(href) {
   return null;
 }
 
-/** Parse a video id from a /watch?v= or /shorts/ URL. */
+/** Parse a video id from a /watch?v=, /shorts/ or /live/ URL. */
 export function parseVideoId(href) {
   if (!href) return null;
   try {
     const u = new URL(href, 'https://www.youtube.com');
     if (u.pathname === '/watch') return u.searchParams.get('v');
-    const m = /^\/shorts\/([\w-]{6,})/.exec(u.pathname);
+    const m = /^\/(?:shorts|live)\/([\w-]{6,})/.exec(u.pathname);
     if (m) return m[1];
   } catch {}
   return null;
@@ -121,7 +121,7 @@ export function looksLikeStat(str) {
   const t = String(str || '').replace(/^[\p{S}\p{Z}]+/u, '').trim(); // a leading play icon
   if (!t) return false;
   if (/^no\s+views?$/i.test(t)) return true;
-  if (/^\d+\s?(?:s|sec|min|m|h|hr|d|w|wk|mo|y|yr)s?\s+ago$/i.test(t) || parseUploadAge(t) !== null) return true;
+  if (/^\d+\s?(?:s|sec|min|m|h|hr|d|w|wk|mo|y|yr)s?\s+ago$/i.test(t) || parseUploadAge(t, Date.now(), false) !== null) return true;
   const m = NUMBER_PART.exec(t);
   if (!m) return false;
   const rest = t.slice(m[0].length).trim();
@@ -135,7 +135,8 @@ export function looksLikeStat(str) {
 // between them (verified badges, icons), so "RADIOMOJARRA" | badge | "and Radiomojarra shorts" | "73K" | "6h ago" gives "RADIOMOJARRA".
 const JOINER_START = /^(?:and|&|y|et|und|e|и)(?:\s|$)|^[,、，]/i;
 const BADGE_ROW = /^(?:fundraiser|live|new|premiere|members only|sponsored|ad)$/i;
-function rowName(row, strict = false) {
+// found.cut: the row went on with another channel ("and B"), so the name is surely complete.
+function rowName(row, strict = false, found = {}) {
   const walker = (row.ownerDocument || document).createTreeWalker(row, 4 /* text nodes */, {
     acceptNode: (n) => (n.parentElement?.closest('.aif-hoverblock, .aif-possible') ? 2 : 1),
   });
@@ -144,7 +145,7 @@ function rowName(row, strict = false) {
     const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim();
     if (!t) continue;
     // language-independent: once the name is read, any later piece with a digit (views, age, any language), a separator or a badge ends it
-    if (name && (JOINER_START.test(t) || looksLikeStat(t) || /\d/.test(t) || /^[\p{P}\p{S}]+$/u.test(t) || /^[\u25A0-\u25FF]/u.test(t) || BADGE_ROW.test(t) || n.parentElement?.closest('[class*="badge" i]'))) break;
+    if (name && (JOINER_START.test(t) || looksLikeStat(t) || /\d/.test(t) || /^[\p{P}\p{S}]+$/u.test(t) || /^[\u25A0-\u25FF]/u.test(t) || BADGE_ROW.test(t) || n.parentElement?.closest('[class*="badge" i]'))) { found.cut = JOINER_START.test(t); break; }
     if (!name && looksLikeStat(t)) return strict ? '' : text(row);
     name += (name && /^\s/.test(n.nodeValue) ? ' ' : '') + t;
   }
@@ -158,21 +159,28 @@ function metadataRows(card) {
   return [...card.querySelectorAll(METADATA_ROW_SELECTOR)].filter((r) => !BADGE_ROW.test(text(r).trim()));
 }
 
+// What YouTube puts between the channels of a video they made together ("A and B", "A, B & C"). A lone "&" is part of a name.
+const TOGETHER = /\s+(?:and|y|et|und|e|и)\s+|\s*[,、，]\s*/i;
+
 function cardChannel(card) {
   const channel = {};
 
   // Prefer the link inside the channel-name element, then any channel link.
   const nameEl = card.querySelector('ytd-channel-name');
-  const link = nameEl?.querySelector(CHANNEL_LINK_SELECTOR) || card.querySelector(CHANNEL_LINK_SELECTOR);
+  const nameLink = nameEl?.querySelector(CHANNEL_LINK_SELECTOR);
+  const link = nameLink || card.querySelector(CHANNEL_LINK_SELECTOR);
   if (link) Object.assign(channel, parseChannelHref(link.getAttribute('href')));
+  const found = {}; // see rowName
+  // Several channel pictures beside a name without a link of its own: surely a video that channels made together
+  let several = !nameLink && !!card.querySelector('yt-avatar-stack-view-model');
 
   // read it piece by piece: a collab row reads "Atlas Arcadeand Animated Subtitles4.7M5mo ago" as one string
-  let name = nameEl ? rowName(nameEl.querySelector('#text') || nameEl) : '';
+  let name = nameEl ? rowName(nameEl.querySelector('#text') || nameEl, false, found) : '';
 
   // New lockups: when there are 2+ metadata rows, the first row is the channel name.
   if (!name) {
     const rows = metadataRows(card);
-    if (rows.length >= 2) { const n = rowName(rows[0]); if (!looksLikeStat(n)) name = n; }
+    if (rows.length >= 2) { const n = rowName(rows[0], false, found); if (!looksLikeStat(n)) name = n; }
   }
   // End-screen video wall: "Channel • 1.2M views"
   if (!name) {
@@ -188,21 +196,30 @@ function cardChannel(card) {
   // the first text item of the first row is the first channel ("Combat Debrief" in "Combat Debrief and War Debrief").
   if (!name && !link) {
     const first = card.querySelector('[class*="MetadataRow"] [class*="MetadataText"], [class*="metadata-row"] [class*="metadata-text"]');
-    if (first) { const n = text(first); if (!looksLikeStat(n)) name = n; }
+    if (first) { const n = text(first); if (!looksLikeStat(n)) { name = n; several = true; rowName(first.closest(METADATA_ROW_SELECTOR) || first, true, found); } }
   }
   // A card with just ONE metadata row (channel + views + age together, no channel link): its first piece is the name unless it is a view count
   if (!name && !link) {
     const only = metadataRows(card);
-    if (only.length === 1) { const n = rowName(only[0], true); if (n && !looksLikeStat(n)) name = n; }
+    if (only.length === 1) { const n = rowName(only[0], true, found); if (n && !looksLikeStat(n)) name = n; }
   }
-  // Collaboration videos list several channels ("A and B", "A, B & C") without a single channel link: use the first one.
-  // YouTube's newer collaboration row has the pieces side by side with no space between them ("Tim Pool Show" + "and 3 more" + "3.2M" + "3d ago"),
-  // so the text reads "Tim Pool Showand 3 more3.2M3d ago": cut the "and N more" part and everything after it first
-  if (name && !link) name = name.replace(/(?<=\S)(?:and|&)\s*\d+\s+more(?![a-z]).*$/i, '').replace(/\s+(?:and|&)\s+\d+\s+more(?![a-z]).*$/i, '').trim() || name;
-  if (name && !link) name = name.split(/\s+(?:and|&|y|et|und|e|и)\s+|\s*[,、，]\s*/i)[0].trim() || name;
   if (name) name = name.replace(TRAILING_STATS, '').trim() || name;
   // everything after the play-triangle icon (views, age) is never part of the name
   if (name) name = name.split(/[\u25A0-\u25FF]/u)[0].trim() || name;
+  // Collaboration videos list several channels ("A and B", "A, B & C") without a single channel link: use the first one.
+  if (name && !found.cut && (several || !link)) {
+    // YouTube's newer collaboration row has the pieces side by side with no space between them ("Tim Pool Show" + "and 3 more" + "3.2M" + "3d ago"),
+    // so the text reads "Tim Pool Showand 3 more3.2M3d ago": cut the "and N more" part and everything after it first
+    const rest = name.replace(/(?<=\S)(?:and|&)\s*\d+\s+more(?![a-z]).*$/i, '').replace(/\s+(?:and|&)\s+\d+\s+more(?![a-z]).*$/i, '').trim() || name;
+    const first = rest.split(TOGETHER)[0].trim() || rest;
+    if (several && rest === name) name = first;
+    else {
+      // A single text, as in the sidebar and in playlists: "Simon and Garfunkel News" can be one channel, "Red Bull and Kriss Kyle"
+      // is two. The text is the name; `first` is what it is for two channels (looked up when no list has the name, see rules.js).
+      name = rest;
+      if (!link && first !== rest) channel.first = first;
+    }
+  }
   if (name) channel.name = name;
   return Object.keys(channel).length ? channel : null;
 }
@@ -230,6 +247,8 @@ const AGE_UNITS = {
   year: 365.25 * 86400e3,
 };
 
+const SHORT_UNITS = { y: 'year', yr: 'year', mo: 'month', w: 'week', d: 'day', h: 'hour', m: 'minute', s: 'second' };
+
 // "N years ago" in YouTube's interface languages. Only years matter for the "older than 2022" check, so other
 // units are only read in English (anything less than a year old is never "old").
 const YEAR_WORDS = [
@@ -247,10 +266,14 @@ const YEARS_CJK_RE = /(\d+)\s?(?:年|년|ปี)/u; // 3年前 / 3년 전 / 3 �
  * or null if there's no age text it understands. Using the newest possible date means a video is only
  * treated as old when it certainly is. Years are recognised in most of YouTube's languages.
  */
-export function parseUploadAge(str, now = Date.now()) {
+export function parseUploadAge(str, now = Date.now(), shortForms = true) {
   const s = String(str || '');
   const en = /(?:^|[^\p{L}\p{N}])(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago(?![\p{L}\p{N}])/iu.exec(s);
   if (en) return now - parseInt(en[1], 10) * AGE_UNITS[en[2].toLowerCase()];
+  // the short form in the newer layouts: "6y ago", "3mo ago", "5d ago"
+  // (off when deciding whether a whole string is a stat: a name can have an age stuck to its end)
+  const short = shortForms && /(?:^|[^\p{L}\p{N}])(\d+)\s?(yr?|mo|w|d|h|m|s)\s+ago(?![\p{L}\p{N}])/iu.exec(s);
+  if (short) return now - parseInt(short[1], 10) * AGE_UNITS[SHORT_UNITS[short[2].toLowerCase()]];
   const years = YEARS_RE.exec(s) || YEARS_CJK_RE.exec(s);
   if (years) return now - parseInt(years[1], 10) * AGE_UNITS.year;
   return null;
@@ -273,14 +296,20 @@ function cardUploadDate(card) {
   return null;
 }
 
-/** Upload date on a watch page: YouTube's structured data first, then the "x years ago" text. */
-function watchUploadDate(doc, flexy) {
-  const metaEl = doc.querySelector('meta[itemprop="datePublished"], meta[itemprop="uploadDate"]');
-  const iso = metaEl?.getAttribute('content');
-  if (iso) {
-    const t = Date.parse(iso);
-    if (!Number.isNaN(t)) return t;
+/** Upload date on a watch page: YouTube's structured data first, then the "x years ago" text. The tags on the page stay those of
+ *  the first video opened in the tab, so they only count for that video; after it, the JSON of the open one is used. */
+function watchUploadDate(doc, flexy, videoId) {
+  const content = (selector) => doc.querySelector(selector)?.getAttribute('content');
+  const tagsFor = content('meta[itemprop="identifier"]');
+  let iso = !tagsFor || tagsFor === videoId ? content('meta[itemprop="datePublished"], meta[itemprop="uploadDate"]') : null;
+  if (!iso && videoId) {
+    try {
+      const data = JSON.parse(doc.querySelector('#microformat script')?.textContent || 'null');
+      if (String(data?.['@id'] || data?.embedUrl).includes(videoId)) iso = data.uploadDate;
+    } catch {}
   }
+  const t = Date.parse(iso || '');
+  if (!Number.isNaN(t)) return t;
   const info = flexy.querySelector('ytd-watch-metadata #info, #info-container, #info-strings, #info');
   return parseUploadAge(text(info));
 }
@@ -303,6 +332,19 @@ export function isNestedCard(card) {
   return !!card.parentElement?.closest(CARD_SELECTOR);
 }
 
+/** The @name on the line under the name in a channel page's header (a text of its own there). */
+function headerHandle(browse) {
+  const header = browse.querySelector('yt-page-header-renderer, #page-header, ytd-c4-tabbed-header-renderer, #channel-header');
+  for (const line of header?.querySelectorAll(METADATA_ROW_SELECTOR + ', #channel-handle') || []) {
+    const walker = line.ownerDocument.createTreeWalker(line, 4 /* text nodes */);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = n.nodeValue.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim(); // (without marks for the writing direction)
+      if (/^@[^\s@/]+$/.test(t)) return t;
+    }
+  }
+  return null;
+}
+
 const DISCLOSURE_TEXT = /altered or synthetic content/i;
 
 function visible(doc, selector) {
@@ -315,7 +357,8 @@ function visible(doc, selector) {
 export function getPageContext(doc, loc) {
   const path = loc.pathname;
 
-  if (path === '/watch') {
+  if (path === '/watch' || path.startsWith('/live/')) {
+    const videoId = parseVideoId(path + (loc.search || ''));
     const flexy = visible(doc, 'ytd-watch-flexy');
     if (!flexy) return { type: 'other' };
     const meta = flexy.querySelector('ytd-watch-metadata') || flexy;
@@ -326,16 +369,19 @@ export function getPageContext(doc, loc) {
     // the hashtags shown above the title are part of what the uploader wrote, so they are read with the description
     const tags = [...meta.querySelectorAll('a[href*="/hashtag/"]')].map((a) => text(a)).join(' ');
     const description = (text(descEl) + ' ' + tags).trim().slice(0, 5000);
-    const disclosed =
-      !!flexy.querySelector('how-this-was-made-section-view-model') || DISCLOSURE_TEXT.test(text(descEl));
+    const made = flexy.querySelector('how-this-was-made-section-view-model');
+    const disclosed = !!made || DISCLOSURE_TEXT.test(text(descEl));
+    // the section is also used for other notes, so blocking by itself needs the actual wording
+    const labeled = DISCLOSURE_TEXT.test(text(made)) || DISCLOSURE_TEXT.test(text(descEl));
     return {
       type: 'watch',
-      videoId: new URLSearchParams(loc.search).get('v'),
+      videoId,
       title,
       channel,
       description,
       disclosed,
-      newestUploadDate: watchUploadDate(doc, flexy),
+      labeled,
+      newestUploadDate: watchUploadDate(doc, flexy, videoId),
       anchor: meta.tagName.toLowerCase() === 'ytd-watch-metadata' ? meta : null,
       placement: 'after',
     };
@@ -359,7 +405,14 @@ export function getPageContext(doc, loc) {
     );
     const name = text(header);
     const channel = { ...chan };
-  if (name) channel.name = name;
+    if (name) channel.name = name;
+    // Opened by its ID (/channel/UC…): cards link to the channel by its @name, so that is needed too. While YouTube swaps one
+    // channel for the next, the header can still be the one before: the page's own address says which channel it is about.
+    if (channel.id) {
+      const about = doc.querySelector('link[rel="canonical"]')?.getAttribute('href');
+      const handle = !about || about.includes(channel.id) ? headerHandle(browse) : null;
+      if (handle) channel.handle = handle;
+    }
     // Sit inline next to Subscribe / Join in the channel header when possible.
     const actions = browse.querySelector(
       'yt-page-header-renderer yt-flexible-actions-view-model, #page-header yt-flexible-actions-view-model',
@@ -369,6 +422,7 @@ export function getPageContext(doc, loc) {
       type: 'channel',
       channel,
       description: about,
+      header: text(browse.querySelector('yt-page-header-renderer, #page-header, ytd-c4-tabbed-header-renderer, #channel-header')),
       anchor: actions || browse.querySelector('ytd-two-column-browse-results-renderer'),
       placement: actions ? 'append' : 'before',
     };

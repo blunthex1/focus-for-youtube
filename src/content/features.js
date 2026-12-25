@@ -1,9 +1,10 @@
 // Page features that don't need YouTube's player (isolated world). Ported from ImprovedTube (see
 // LICENSE-ImprovedTube); each names its source. All share ONE page watcher (see watch() below).
-import { CHANNEL_HOME, CHANNEL_HOME_POSTFIX, YT } from '../youtube/dom.js';
+import { CHANNEL_HOME, CHANNEL_HOME_POSTFIX, YT, isVideoPage, openVideoId } from '../youtube/dom.js';
 
 let s = {};
 export function setSettings(next) {
+  const newTab = (next.channel_default_tab || null) !== (s.channel_default_tab || null);
   s = next;
   setTimeout(() => shelfSoon(), 0);
   cardTries = new WeakMap();
@@ -11,7 +12,7 @@ export function setSettings(next) {
   darkTheme();
   dayOfWeek();
   liveChatScroll();
-  if (s.channel_default_tab) document.querySelectorAll('a[href]').forEach(channelDefaultTab);
+  if (newTab) channelTabs();
 }
 
 // ---- hide_free_movies: marks home-page shelves whose heading says "Free ... movies" / "Primetime" -----------------------
@@ -20,22 +21,26 @@ export function setSettings(next) {
 const shelfTries = new WeakMap();
 let shelfTimer = 0;
 const SHELF_RE = /primetime|free movies|youtube movies & tv/i;
+// hide_top_news: the "Top news" / "Breaking news" shelf (found by its heading the same way; YouTube words it a few ways)
+const NEWS_RE = /^\s*(top|breaking|latest)\s+news\b|^\s*news\s*$|^\s*top stories\b/i;
+const shelfOn = () => s.hide_free_movies === true || s.hide_top_news === true;
 function shelfSweep() {
   shelfTimer = 0;
-  if (s.hide_free_movies !== true || location.pathname !== '/') return;
+  if (!shelfOn() || location.pathname !== '/') return;
   let again = false;
-  for (const sec of document.querySelectorAll('ytd-rich-section-renderer:not([it-shelf-gone])')) {
+  for (const sec of document.querySelectorAll('ytd-rich-section-renderer:not([it-shelf-gone]):not([it-news-gone])')) {
     const tries = shelfTries.get(sec) || 0;
     if (tries >= 99) continue;
     const head = sec.querySelector('#rich-shelf-header-container, h2, #title');
     const text = (head?.textContent || '').trim().slice(0, 200);
     if (!text) { if (tries < 8) { shelfTries.set(sec, tries + 1); again = true; } continue; }
-    if (SHELF_RE.test(text)) sec.setAttribute('it-shelf-gone', '');
+    if (s.hide_free_movies === true && SHELF_RE.test(text)) sec.setAttribute('it-shelf-gone', '');
+    else if (s.hide_top_news === true && NEWS_RE.test(text)) sec.setAttribute('it-news-gone', '');
     else shelfTries.set(sec, 99);
   }
   if (again) shelfTimer = setTimeout(shelfSweep, 700);
 }
-const shelfSoon = () => { if (s.hide_free_movies === true && !shelfTimer) shelfTimer = setTimeout(shelfSweep, 500); };
+const shelfSoon = () => { if (shelfOn() && !shelfTimer) shelfTimer = setTimeout(shelfSweep, 500); };
 document.addEventListener(YT.navigateFinish, shelfSoon);
 
 // ---- hide_members_only / hide_premieres: marks video cards by their badges -----------------------------------------------
@@ -117,26 +122,51 @@ function watch() {
 }
 
 // ---- Theme: dark (ImprovedTube themes.js setTheme 'dark' + functions.js setPrefCookieValueByName) ---------------
-// YouTube keeps its dark-mode choice in the PREF cookie (f6=400); with it set, YouTube draws dark pages from the
-// start. Done here, before the page draws, so there's no white flash.
-export function darkThemeEarly(settings) {
-  if (settings.theme !== 'dark') return;
-  document.documentElement.setAttribute('dark', '');
-  const m = /(?:^|;\s*)PREF=([^;]*)/.exec(document.cookie);
-  const prefs = new URLSearchParams(m ? m[1] : '');
-  const f6 = parseInt(prefs.get('f6') || '0', 16);
-  const want = (0x400 | (f6 & 1)).toString(16); // ImprovedTube: keep the f6 "1" bit, which holds another setting
-  if (prefs.get('f6') !== want) {
-    prefs.set('f6', want);
-    document.cookie = 'PREF=' + [...prefs].map(([k, v]) => k + '=' + v).join('&') + '; domain=.youtube.com; path=/; max-age=31536000; secure; samesite=lax';
+// YouTube keeps its dark-mode choice in the PREF cookie (in f6: 400 = dark, 80000 = light, 40000000 = like the device; its
+// other bits hold other settings). With 400 set, YouTube draws dark pages from the start. Done here, before the page draws, so
+// there's no white flash. The choice from before is remembered and put back when the setting is switched off: the cookie used
+// to stay, so YouTube stayed dark.
+const THEME_DARK = 0x400, THEME_BITS = 0x40080400;
+const THEME_KEY = 'focusThemeBefore';
+const readPrefs = () => new URLSearchParams(/(?:^|;\s*)PREF=([^;]*)/.exec(document.cookie)?.[1] || '');
+const readF6 = (prefs) => parseInt(prefs.get('f6') || '0', 16) || 0;
+function setTheme(bits) {
+  const prefs = readPrefs();
+  const f6 = ((readF6(prefs) & ~THEME_BITS) | bits) >>> 0;
+  if (f6) prefs.set('f6', f6.toString(16)); else prefs.delete('f6');
+  const value = [...prefs].map(([k, v]) => k + '=' + v).join('&');
+  document.cookie = 'PREF=' + value + '; domain=.youtube.com; path=/; max-age=' + (value ? 31536000 : 0) + '; secure; samesite=lax';
+}
+const darkened = new Set(); // what Focus marked dark on a page YouTube drew light
+const addDark = (el) => { if (el && !el.hasAttribute('dark')) { el.setAttribute('dark', ''); darkened.add(el); } };
+export async function darkThemeEarly(settings, pageLoad = false) {
+  const root = document.documentElement;
+  const theme = readF6(readPrefs()) & THEME_BITS; // YouTube's choice at this moment
+  if (settings.theme === 'dark') {
+    const drawnDark = root.hasAttribute('dark') && !darkened.has(root);
+    addDark(root);
+    if (theme !== THEME_DARK) setTheme(THEME_DARK);
+    if (THEME_KEY in (await chrome.storage.local.get(THEME_KEY))) return;
+    // Already dark: on a page load that was this setting (versions that didn't remember anything yet); on a page that was open
+    // it was your own choice, or, if the page is light, another tab was first and remembers it.
+    const before = theme !== THEME_DARK ? theme : pageLoad ? 0 : drawnDark ? THEME_DARK : null;
+    if (before !== null) await chrome.storage.local.set({ [THEME_KEY]: before });
+    return;
   }
+  // Switched off. A page YouTube itself drew dark changes the next time it is loaded.
+  for (const el of darkened) el.removeAttribute('dark');
+  darkened.clear();
+  const before = (await chrome.storage.local.get(THEME_KEY))[THEME_KEY];
+  if (before === undefined) return;
+  if (readF6(readPrefs()) & THEME_DARK) setTheme(before & THEME_BITS);
+  await chrome.storage.local.remove(THEME_KEY);
 }
 function darkTheme() {
   if (s.theme !== 'dark') return;
-  document.documentElement.setAttribute('dark', '');
-  document.querySelector(YT.masthead)?.setAttribute('dark', '');
+  addDark(document.documentElement);
+  addDark(document.querySelector(YT.masthead));
 }
-onAdded.push((n) => { if (s.hide_free_movies === true && n.localName?.startsWith('ytd-rich-') && location.pathname === '/') shelfSoon(); });
+onAdded.push((n) => { if (shelfOn() && n.localName?.startsWith('ytd-rich-') && location.pathname === '/') shelfSoon(); });
 onAdded.push((n) => {
   if (s.hide_members_only !== true && s.hide_premieres !== true) return;
   const inside = n.closest?.(CARDS);
@@ -145,19 +175,39 @@ onAdded.push((n) => {
     cardTries.delete(c); cardsSoon();
   } else if (n.matches?.(CARDS) || n.querySelector?.(CARDS)) cardsSoon();
 });
-onAdded.push((n) => { if (s.theme === 'dark' && n.matches?.(YT.masthead)) n.setAttribute('dark', ''); });
+onAdded.push((n) => { if (s.theme === 'dark' && n.matches?.(YT.masthead)) addDark(n); });
 
 // ---- Channel default tab (ImprovedTube channel.js channelDefaultTab) ----------------------------------------------
 // Rewrites links to a channel's home page to open the chosen tab instead (e.g. /videos). The click is kept from
 // YouTube's own navigation (which would ignore the new address), so the browser opens the new address itself.
-function channelDefaultTab(a) {
+// YouTube uses a link again for the next video's channel, so a link that gets another address is looked at again (it used to
+// work for the first video only). When the setting changes or is switched off, the links go by that at once.
+const tabLinks = new WeakMap(); // link -> { own: the address YouTube gave it, ours: the one Focus gave it (null: none any more) }
+function withTab(href) { // the address of a channel's home page with the chosen tab; null for any other address
   const option = s.channel_default_tab;
-  if (!option || option === '/' || a.tagName !== 'A' || a.parentNode?.id === 'contenteditable-root') return;
-  if (CHANNEL_HOME.test(a.href) && !a.href.endsWith(option) && !a.dataset.itTab) {
-    a.href = a.href.replace(CHANNEL_HOME_POSTFIX, '') + option;
-    a.dataset.itTab = '1';
-    a.addEventListener('click', (e) => e.stopPropagation(), true);
-  }
+  if (!option || option === '/' || !href) return null;
+  let u;
+  try { u = new URL(href, location.href); } catch { return null; }
+  if (!/^((www|m)\.)?youtube\.com$/.test(u.hostname) || !CHANNEL_HOME.test(u.pathname)) return null; // (not Studio's or Music's channel pages)
+  u.pathname = u.pathname.replace(CHANNEL_HOME_POSTFIX, '') + option;
+  return u.href;
+}
+function channelDefaultTab(a) {
+  if (a.tagName !== 'A' || a.parentNode?.id === 'contenteditable-root') return;
+  const href = a.getAttribute('href'), link = tabLinks.get(a);
+  const own = link?.ours && link.ours === href ? link.own : href;
+  const ours = withTab(own);
+  if ((ours || own) === href) return;
+  if (!link) a.addEventListener('click', (e) => { if (tabLinks.get(a).ours === a.getAttribute('href')) e.stopPropagation(); }, true);
+  tabLinks.set(a, { own, ours });
+  a.setAttribute('href', ours || own);
+}
+let addressWatch = null;
+function channelTabs() {
+  document.querySelectorAll('a[href]').forEach(channelDefaultTab);
+  addressWatch?.disconnect();
+  addressWatch = s.channel_default_tab ? new MutationObserver((mutations) => { for (const m of mutations) channelDefaultTab(m.target); }) : null;
+  addressWatch?.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['href'] });
 }
 onAdded.push((n) => {
   if (!s.channel_default_tab) return;
@@ -171,24 +221,39 @@ onAdded.push((n) => {
 // ---- Day of the week next to the upload date (ImprovedTube appearance.js dayOfWeek) ------------------------------
 // ImprovedTube adds it once, 4.3 s after load, and never updates it on the next video; here it's kept current.
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// The upload date of the video that's open. YouTube replaces the JSON about a second after the address, and the tags on the page
+// stay those of the first video opened in the tab, so both are only used when they are about this video.
 function uploadDate() {
-  try { return JSON.parse(document.querySelector(YT.uploadDateJson)?.textContent || 'null')?.uploadDate; } catch {}
-  return document.querySelector(YT.uploadDateMeta)?.content;
+  const id = openVideoId();
+  try {
+    const data = JSON.parse(document.querySelector(YT.uploadDateJson)?.textContent || 'null');
+    const about = data?.['@id'] || data?.embedUrl;
+    if (data?.uploadDate && (!about || about.includes(id))) return data.uploadDate;
+  } catch {}
+  const tagsFor = document.querySelector(YT.uploadDateMetaFor)?.content;
+  return !tagsFor || tagsFor === id ? document.querySelector(YT.uploadDateMeta)?.content : null;
 }
-let dayTries = 0;
+let dayTries = 0, dayTimer = 0;
 function dayOfWeek() {
-  if (s.day_of_week !== true || location.pathname !== '/watch') return;
-  const raw = uploadDate();
+  clearTimeout(dayTimer);
+  let label = document.querySelector('.ytd-day-of-week');
+  const on = s.day_of_week === true && isVideoPage();
+  const raw = on ? uploadDate() : null;
   const where = YT.infoStrings.map((q) => document.querySelector(q)).find(Boolean);
   const date = raw ? new Date(raw) : null;
-  if (!where || !date || isNaN(date)) { if (dayTries++ < 40) setTimeout(dayOfWeek, 250); return; }
+  if (!where || !date || isNaN(date)) {
+    label?.remove(); // the day of the video before, or the setting was switched off
+    if (on && dayTries++ < 40) dayTimer = setTimeout(dayOfWeek, 250);
+    return;
+  }
   dayTries = 0;
-  let label = document.querySelector('.ytd-day-of-week');
   if (!label) { label = document.createElement('span'); label.className = 'ytd-day-of-week'; }
   label.textContent = DAYS[date.getDay()] + '  ';
   if (label.parentNode !== where) where.append(label);
 }
 document.addEventListener(YT.navigateFinish, () => { dayTries = 0; dayOfWeek(); });
+// YouTube draws that line anew for the next video and when you open the description, without the day
+onAdded.push((n) => { if (s.day_of_week === true && n.parentElement?.id === 'info') dayOfWeek(); });
 
 // ---- Side panels: collapse instead of close (ImprovedTube sidebar.js sidePanels, issue #4020) --------------------
 addEventListener('click', (e) => {

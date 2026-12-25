@@ -20,7 +20,7 @@ export function sourceOf(text) {
 export function pageKind(pathname) {
   const p = String(pathname || '');
   if (p === '/' || p === '') return 'home';
-  if (p.startsWith('/watch')) return 'watch';
+  if (p.startsWith('/watch') || p.startsWith('/live/')) return 'watch';
   if (p.startsWith('/results')) return 'search';
   if (p.startsWith('/@') || /^\/(channel|c|user)\//.test(p)) return 'channel';
   if (p.startsWith('/playlist')) return 'playlist';

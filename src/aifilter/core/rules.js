@@ -162,7 +162,7 @@ function decodeURIComponentSafe(s) {
   }
 }
 
-/** Build the stored list entry for a channel: { key, name }. */
+/** Build the stored list entry for a channel: { key, name }, and its ID when it is known by its @name and its ID. */
 export function channelEntry(channel, at, why) {
   const key = channel.handle
     ? normalizeHandle(channel.handle)
@@ -170,7 +170,8 @@ export function channelEntry(channel, at, why) {
       ? channel.id
       : 'name:' + normalizeText(channel.name);
   const entry = { key, name: channel.name || channel.handle || channel.id || key };
-  if (typeof why === 'string' && why) entry.why = why.slice(0, 120); // review list: what made it look possible
+  if (channel.handle && channel.id) entry.id = channel.id;
+  if (typeof why === 'string' && why) entry.why = why.slice(0, 400); // review list: what made it look possible
   if (Number.isFinite(at)) entry.at = at; // when it was added (the "yours" AI list moves old entries to its archive)
   return entry;
 }
@@ -194,6 +195,7 @@ function indexOf(list) {
 function indexAdd(ix, entry) {
   if (!entry || typeof entry.key !== 'string') return;
   if (!ix.byKey.has(entry.key)) ix.byKey.set(entry.key, entry);
+  if (entry.id && !ix.byKey.has(entry.id)) ix.byKey.set(entry.id, entry);
   const sq = squashName(entry.name || (entry.key.startsWith('name:') ? entry.key.slice(5) : ''));
   if (!sq) return;
   if (!ix.byName.has(sq)) ix.byName.set(sq, entry); // every entry, by its saved display name
@@ -220,6 +222,12 @@ export function channelInList(channel, list) {
   // channel it is, so it is matched against the display names saved with every entry.
   if (!channel.handle && !channel.id) return ix.byName.get(sq) || null;
   return null;
+}
+
+/** The same for a card. Its text can be one name or two channels ("A and B", see `first` in youtube.js): the whole name counts, and
+ *  if no entry has it, the first channel. */
+export function cardInList(channel, list) {
+  return channelInList(channel, list) || (channel?.first ? channelInList({ name: channel.first }, list) : null);
 }
 
 export function addChannel(list, channel, at, why) {
@@ -258,6 +266,25 @@ export function removeChannel(list, channel) {
 // ---------------------------------------------------------------------------
 // Evaluation
 
+/** What your lists say about a channel; null when none has it. */
+function listVerdict(channel, compiled) {
+  const s = compiled.settings;
+  if (channelInList(channel, s.allowedChannels)) return { blocked: false, kind: 'allowed' };
+
+  const blockedEntry = s.blockedEnabled ? channelInList(channel, s.blockedChannels) : null;
+  if (blockedEntry) {
+    return { blocked: true, kind: 'channel', reason: `Blocked channel: ${blockedEntry.name}` };
+  }
+  // Everything below is the AI filter: with it off, only your Blocked list (above) still applies.
+  if (!s.enabled) return null;
+  const aiEntry = channelInList(channel, s.aiChannels);
+  if (aiEntry) return { blocked: true, kind: 'channel', ai: true, reason: `AI channel: ${aiEntry.name}` };
+  // the compact lists (imported, and yours once archived): the engine supplies the matcher, which names the list
+  const compactHit = compiled.setMatch ? compiled.setMatch(channel) : null;
+  if (compactHit) return { blocked: true, kind: 'channel', ai: true, reason: `AI channel: ${compactHit}` };
+  return null;
+}
+
 /**
  * Decide whether a video should be filtered.
  * meta: { title, channel: {handle,id,name}, description }
@@ -266,20 +293,11 @@ export function removeChannel(list, channel) {
 export function evaluate(meta, compiled) {
   const s = compiled.settings;
   const channel = meta.channel;
+  const first = channel?.first ? { name: channel.first } : null; // "A and B": the name of one channel, or two of them (see cardInList)
 
-  if (channelInList(channel, s.allowedChannels)) return { blocked: false, kind: 'allowed' };
-
-  const blockedEntry = s.blockedEnabled ? channelInList(channel, s.blockedChannels) : null;
-  if (blockedEntry) {
-    return { blocked: true, kind: 'channel', reason: `Blocked channel: ${blockedEntry.name}` };
-  }
-  // Everything below is the AI filter: with it off, only your Blocked list (above) still applies.
+  const listed = listVerdict(channel, compiled) || (first && listVerdict(first, compiled));
+  if (listed) return listed;
   if (!s.enabled) return { blocked: false };
-  const aiEntry = channelInList(channel, s.aiChannels);
-  if (aiEntry) return { blocked: true, kind: 'channel', ai: true, reason: `AI channel: ${aiEntry.name}` };
-  // the compact lists (imported, and yours once archived): the engine supplies the matcher, which names the list
-  const compactHit = compiled.setMatch ? compiled.setMatch(channel) : null;
-  if (compactHit) return { blocked: true, kind: 'channel', ai: true, reason: `AI channel: ${compactHit}` };
 
   // Keywords only apply to videos that could be AI-generated: anything clearly uploaded before the
   // cut-off year (default 2022, before AI video generators existed) is left alone. Block lists still apply.
@@ -301,7 +319,7 @@ export function evaluate(meta, compiled) {
   }
 
   // channels on an imported list set to "Badge only": never hidden, always marked
-  const warnHit = compiled.setWarn ? compiled.setWarn(channel) : null;
+  const warnHit = compiled.setWarn ? compiled.setWarn(channel) || (first && compiled.setWarn(first)) : null;
   if (warnHit) return { blocked: false, kind: 'possible', listed: true, reason: `Possibly AI: on the list “${warnHit}”` };
 
   // "Possibly AI": not filtered, only marked (the engine shows a badge and counts repeats)
@@ -309,7 +327,7 @@ export function evaluate(meta, compiled) {
     const titleWeak = meta.title && compiled.matchWeak ? compiled.matchWeak(meta.title) : null;
     if (titleWeak) return { blocked: false, kind: 'possible', weak: 'title', hit: titleWeak, reason: `Possibly AI: title has “${titleWeak}”` };
     if (channel?.name && compiled.weakName?.(channel.name)) return { blocked: false, kind: 'possible', weak: 'name', reason: 'Possibly AI: channel name looks mass-produced' };
-    if (channelInList(channel, s.reviewChannels)) return { blocked: false, kind: 'possible', reason: 'Possibly AI: in your review list' };
+    if (cardInList(channel, s.reviewChannels)) return { blocked: false, kind: 'possible', reason: 'Possibly AI: in your review list' };
   }
 
   return { blocked: false };
@@ -346,7 +364,7 @@ export function sameSettings(a, b) {
     if (x === y) continue;
     if (LIST_KEYS.includes(k)) {
       if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
-      for (let i = 0; i < x.length; i++) if (x[i] !== y[i] && (x[i]?.key !== y[i]?.key || x[i]?.name !== y[i]?.name)) return false;
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i] && (x[i]?.key !== y[i]?.key || x[i]?.name !== y[i]?.name || x[i]?.id !== y[i]?.id)) return false;
     } else if (JSON.stringify(x) !== JSON.stringify(y)) return false;
   }
   return true;
@@ -361,8 +379,9 @@ function cleanChannels(value, max = 5000) {
     if (seen.has(v.key)) continue;
     seen.add(v.key);
     const e = { key: v.key, name: typeof v.name === 'string' ? v.name.slice(0, 200) : v.key };
+    if (typeof v.id === 'string' && /^UC[\w-]{10,40}$/.test(v.id) && v.id !== v.key) e.id = v.id;
     if (Number.isFinite(v.at) && v.at > 0) e.at = v.at;
-    if (typeof v.why === 'string' && v.why) e.why = v.why.slice(0, 120);
+    if (typeof v.why === 'string' && v.why) e.why = v.why.slice(0, 400);
     out.push(e);
     if (out.length >= max) break;
   }

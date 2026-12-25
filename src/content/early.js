@@ -120,7 +120,7 @@ let stopTrace = null;
 function startTrace(sinceMs = 0) {
   if (stopTrace) stopTrace();
   stopTrace = null;
-  if (settings.fit_trace !== true || settings.player_size !== 'fit_to_window' || location.pathname !== '/watch') return;
+  if (settings.fit_trace !== true || settings.player_size !== 'fit_to_window' || pageTypeFor(location.href) !== 'video') return;
   stopTrace = recordTrace(document, (t) => chrome.storage.local.set({ [TRACE_KEY]: t }).catch(() => {}), chrome.runtime.getManifest().version, sinceMs);
 }
 
@@ -179,7 +179,7 @@ chrome.storage.local.get(Object.keys(SETTINGS)).then((raw) => {
   settings = sanitize(raw);
   applyAttributes();
   keepTheaterCookie();
-  darkThemeEarly(settings);
+  darkThemeEarly(settings, true).catch(() => {});
   setFeatureSettings(settings);
   syncControlsLog();
   if (startedOnVideo && pageTypeFor(location.href) === 'video') {
@@ -198,7 +198,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   settings = sanitize({ ...settings, ...next });
   applyAttributes();
   keepTheaterCookie();
-  darkThemeEarly(settings);
+  darkThemeEarly(settings).catch(() => {});
   setFeatureSettings(settings);
   syncControlsLog();
   forward();
